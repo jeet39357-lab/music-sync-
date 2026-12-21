@@ -6,28 +6,41 @@
 <title>Music Sync</title>
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: sans-serif; background: #111; color: #fff; padding: 16px; }
-  h1 { font-size: 22px; margin: 0 0 16px; }
-  button { background: #1db954; color: #000; border: 0; border-radius: 24px; padding: 14px 20px; font-size: 16px; font-weight: bold; margin: 4px 0; width: 100%; }
-  button.grey { background: #333; color: #fff; }
-  input[type=text] { width: 100%; padding: 14px; font-size: 20px; border-radius: 10px; border: 0; text-align: center; margin: 8px 0; }
-  .card { background: #1c1c1c; border-radius: 14px; padding: 14px; margin: 12px 0; }
-  .code { font-size: 40px; letter-spacing: 8px; text-align: center; color: #1db954; }
-  .song { padding: 10px; border-bottom: 1px solid #333; }
-  .song.on { color: #1db954; font-weight: bold; }
-  .small { color: #aaa; font-size: 14px; }
+  body { margin: 0; min-height: 100vh; font-family: sans-serif; color: #fff; padding: 16px;
+    background: linear-gradient(rgba(15,8,40,.45), rgba(15,8,40,.8)), url('bg.jpg') center/cover fixed #1a1040; }
+  .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  h1 { font-size: 22px; margin: 0; }
+  .langs { display: flex; gap: 6px; }
+  .langs button { width: auto; margin: 0; padding: 6px 12px; font-size: 13px; background: rgba(255,255,255,.15); color: #fff; backdrop-filter: blur(6px); }
+  .langs button.active { background: #ff8a3d; color: #000; }
+  button { background: linear-gradient(90deg, #ff8a3d, #ff4f8b); color: #fff; border: 0; border-radius: 24px; padding: 14px 20px; font-size: 16px; font-weight: bold; margin: 4px 0; width: 100%; box-shadow: 0 4px 18px rgba(255,100,120,.35); }
+  button.grey { background: rgba(255,255,255,.18); box-shadow: none; backdrop-filter: blur(6px); }
+  input[type=text] { width: 100%; padding: 14px; font-size: 20px; border-radius: 12px; border: 0; text-align: center; margin: 8px 0; background: rgba(255,255,255,.9); }
+  .card { background: rgba(20,12,50,.55); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.15); border-radius: 16px; padding: 14px; margin: 12px 0; }
+  .code { font-size: 40px; letter-spacing: 8px; text-align: center; color: #ffb36b; }
+  .song { padding: 10px; border-bottom: 1px solid rgba(255,255,255,.15); }
+  .song.on { color: #ffb36b; font-weight: bold; }
+  .small { color: #ddd; font-size: 14px; }
   .hide { display: none; }
   input[type=range] { width: 100%; }
 </style>
 </head>
 <body>
-<h1>🎵 Music Sync</h1>
+
+<div class="top">
+  <h1>🎵 Music Sync</h1>
+  <div class="langs">
+    <button data-lang="hi">हिंदी</button>
+    <button data-lang="en">English</button>
+    <button data-lang="gu">ગુજરાતી</button>
+  </div>
+</div>
 
 <div id="home">
-  <button id="btnCreate">पार्टी बनाओ</button>
+  <button id="btnCreate" data-i="create"></button>
   <div class="card">
-    <input type="text" id="codeIn" placeholder="कोड डालो" inputmode="numeric" maxlength="4">
-    <button id="btnJoin" class="grey">पार्टी ज्वाइन करो</button>
+    <input type="text" id="codeIn" data-ph="codePh" inputmode="numeric" maxlength="4">
+    <button id="btnJoin" class="grey" data-i="join"></button>
   </div>
   <div id="err" class="small"></div>
 </div>
@@ -38,39 +51,73 @@
     <div class="code" id="codeShow"></div>
     <div class="small" id="count"></div>
   </div>
-
   <div id="hostBox" class="hide">
     <input type="file" id="file" accept="audio/*" multiple class="hide">
-    <button id="btnAdd">गाने चुनो</button>
+    <button id="btnAdd" data-i="add"></button>
     <div style="display:flex;gap:8px">
-      <button id="btnPlay" class="grey">प्ले / पॉज़</button>
-      <button id="btnNext" class="grey">अगला</button>
+      <button id="btnPlay" class="grey" data-i="play"></button>
+      <button id="btnNext" class="grey" data-i="next"></button>
     </div>
   </div>
-
-  <div id="guestBox" class="hide card small">ये फ़ोन स्पीकर है। गाने सिर्फ़ होस्ट चला सकता है।</div>
-
+  <div id="guestBox" class="hide card small" data-i="guestNote"></div>
   <div class="card">
-    <div class="small">आवाज़</div>
+    <div class="small" data-i="vol"></div>
     <input type="range" id="vol" min="0" max="1" step="0.01" value="1">
   </div>
-
   <div class="card">
-    <div class="small" id="status">गाने की सूची</div>
+    <div class="small" id="status"></div>
     <div id="list"></div>
   </div>
-  <button id="btnStart" class="hide">सुनना शुरू करो</button>
+  <button id="btnStart" class="hide" data-i="start"></button>
 </div>
 
 <script>
 const $ = id => document.getElementById(id);
+
+/* ---------- भाषाएँ ---------- */
+const T = {
+  hi: { create:'पार्टी बनाओ', codePh:'कोड डालो', join:'पार्टी ज्वाइन करो', host:'तुम होस्ट हो', speaker:'तुम स्पीकर हो',
+        count:'फ़ोन जुड़े हैं', add:'गाने चुनो', play:'प्ले / पॉज़', next:'अगला',
+        guestNote:'ये फ़ोन स्पीकर है। गाने सिर्फ़ होस्ट चला सकता है।', vol:'आवाज़', list:'गाने की सूची',
+        start:'सुनना शुरू करो', uploading:'अपलोड हो रहा: ', loading:'(लोड हो रहा...)', ended:'पार्टी खत्म',
+        code4:'4 अंक का कोड डालो', wrong:'कोड गलत है' },
+  en: { create:'Create party', codePh:'Enter code', join:'Join party', host:'You are the host', speaker:'You are a speaker',
+        count:'phones connected', add:'Pick songs', play:'Play / Pause', next:'Next',
+        guestNote:'This phone is a speaker. Only the host can control songs.', vol:'Volume', list:'Song list',
+        start:'Start listening', uploading:'Uploading: ', loading:'(loading...)', ended:'Party ended',
+        code4:'Enter a 4 digit code', wrong:'Wrong code' },
+  gu: { create:'પાર્ટી બનાવો', codePh:'કોડ નાખો', join:'પાર્ટીમાં જોડાઓ', host:'તમે હોસ્ટ છો', speaker:'તમે સ્પીકર છો',
+        count:'ફોન જોડાયેલા છે', add:'ગીતો પસંદ કરો', play:'પ્લે / પોઝ', next:'આગળનું',
+        guestNote:'આ ફોન સ્પીકર છે. ગીતો ફક્ત હોસ્ટ ચલાવી શકે છે.', vol:'અવાજ', list:'ગીતોની યાદી',
+        start:'સાંભળવાનું શરૂ કરો', uploading:'અપલોડ થઈ રહ્યું છે: ', loading:'(લોડ થઈ રહ્યું છે...)', ended:'પાર્ટી પૂરી થઈ',
+        code4:'4 અંકનો કોડ નાખો', wrong:'કોડ ખોટો છે' }
+};
+let lang = localStorage.getItem('lang') || 'hi';
+let errKey = '', uploadingName = '', peers = 0;
+const t = k => T[lang][k];
+
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-i]').forEach(e => e.textContent = t(e.dataset.i));
+  document.querySelectorAll('[data-ph]').forEach(e => e.placeholder = t(e.dataset.ph));
+  document.querySelectorAll('[data-lang]').forEach(b => b.classList.toggle('active', b.dataset.lang === lang));
+  $('err').textContent = errKey ? t(errKey) : '';
+  $('role').textContent = roomCode ? (isHost ? t('host') : t('speaker')) : '';
+  $('count').textContent = peers ? peers + ' ' + t('count') : '';
+  $('status').textContent = uploadingName ? t('uploading') + uploadingName : t('list');
+  renderList();
+}
+document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => {
+  lang = b.dataset.lang; localStorage.setItem('lang', lang); applyLang();
+});
+
+/* ---------- मुख्य कोड ---------- */
 const proto = location.protocol === 'https:' ? 'wss' : 'ws';
 let ws, isHost = false, roomCode = '';
 let offset = 0, bestRtt = 1e9;
 let songs = [], state = null;
 let ctx, gain, source = null;
 const buffers = {};
-let curId = null, startedAt = 0, startOffset = 0, playing = false;
 
 function now() { return Date.now() + offset; }
 
@@ -80,20 +127,17 @@ function connect(onOpen) {
   ws.onmessage = e => handle(JSON.parse(e.data));
   ws.onclose = () => { if (roomCode) setTimeout(reconnect, 2000); };
 }
-
 function reconnect() {
   ws = new WebSocket(proto + '://' + location.host);
   ws.onopen = () => { syncClock(); if (!isHost) ws.send(JSON.stringify({ type: 'join', code: roomCode })); };
   ws.onmessage = e => handle(JSON.parse(e.data));
   ws.onclose = () => setTimeout(reconnect, 2000);
 }
-
 function syncClock() {
   for (let i = 0; i < 5; i++) setTimeout(() => {
     if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'ping', t0: Date.now() }));
   }, i * 200);
 }
-
 function handle(m) {
   if (m.type === 'pong') {
     const t1 = Date.now(), rtt = t1 - m.t0;
@@ -101,21 +145,19 @@ function handle(m) {
   }
   if (m.type === 'created') { roomCode = m.code; showRoom(); }
   if (m.type === 'joined') { roomCode = m.code; showRoom(); }
-  if (m.type === 'error') $('err').textContent = m.msg;
-  if (m.type === 'count') $('count').textContent = m.n + ' फ़ोन जुड़े हैं';
+  if (m.type === 'error') { errKey = 'wrong'; applyLang(); }
+  if (m.type === 'count') { peers = m.n; applyLang(); }
   if (m.type === 'songs') { songs = m.songs; renderList(); preload(); }
   if (m.type === 'state') { state = m.state; applyState(); }
-  if (m.type === 'ended') { stop(); alert('पार्टी खत्म'); location.reload(); }
+  if (m.type === 'ended') { stop(); alert(t('ended')); location.reload(); }
 }
-
 function showRoom() {
   $('home').classList.add('hide');
   $('room').classList.remove('hide');
   $('codeShow').textContent = roomCode;
-  $('role').textContent = isHost ? 'तुम होस्ट हो' : 'तुम स्पीकर हो';
   if (isHost) $('hostBox').classList.remove('hide'); else { $('guestBox').classList.remove('hide'); $('btnStart').classList.remove('hide'); }
+  applyLang();
 }
-
 function initAudio() {
   if (ctx) { ctx.resume(); return; }
   ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -123,25 +165,23 @@ function initAudio() {
   gain.connect(ctx.destination);
   gain.gain.value = $('vol').value;
 }
-
 $('vol').oninput = () => { if (gain) gain.gain.value = $('vol').value; };
 
 $('btnCreate').onclick = () => { isHost = true; initAudio(); connect(() => ws.send(JSON.stringify({ type: 'create' }))); };
 $('btnJoin').onclick = () => {
   const c = $('codeIn').value.trim();
-  if (c.length !== 4) { $('err').textContent = '4 अंक का कोड डालो'; return; }
-  isHost = false; initAudio(); connect(() => ws.send(JSON.stringify({ type: 'join', code: c })));
+  if (c.length !== 4) { errKey = 'code4'; applyLang(); return; }
+  errKey = ''; isHost = false; initAudio(); connect(() => ws.send(JSON.stringify({ type: 'join', code: c })));
 };
 $('btnStart').onclick = () => { initAudio(); $('btnStart').classList.add('hide'); applyState(); };
-
 $('btnAdd').onclick = () => $('file').click();
 $('file').onchange = async e => {
   for (const f of e.target.files) {
-    $('status').textContent = 'अपलोड हो रहा: ' + f.name;
+    uploadingName = f.name; applyLang();
     const fd = new FormData(); fd.append('song', f);
     await fetch('/upload/' + roomCode, { method: 'POST', body: fd });
   }
-  $('status').textContent = 'गाने की सूची';
+  uploadingName = ''; applyLang();
   e.target.value = '';
 };
 
@@ -159,29 +199,24 @@ async function preload() {
     } catch (err) { delete buffers[s.id]; }
   }
 }
-
 function initAudioQuiet() {
   if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); gain = ctx.createGain(); gain.connect(ctx.destination); gain.gain.value = $('vol').value; }
 }
-
 function renderList() {
   $('list').innerHTML = '';
   songs.forEach((s, i) => {
     const d = document.createElement('div');
     d.className = 'song' + (state && state.id === s.id ? ' on' : '');
     const ready = buffers[s.id] && buffers[s.id] !== 'loading';
-    d.textContent = (i + 1) + '. ' + s.name + (ready ? '' : '  (लोड हो रहा...)');
+    d.textContent = (i + 1) + '. ' + s.name + (ready ? '' : '  ' + t('loading'));
     d.onclick = () => { if (isHost && ready) hostPlay(s.id, 0); };
     $('list').appendChild(d);
   });
 }
-
 function hostSend(s) { ws.send(JSON.stringify({ type: 'state', state: s })); }
-
 function hostPlay(id, pos) {
   hostSend({ id, playing: true, pos, at: now() + 1500 });
 }
-
 $('btnPlay').onclick = () => {
   if (!state) { if (songs[0]) hostPlay(songs[0].id, 0); return; }
   if (state.playing) {
@@ -191,15 +226,12 @@ $('btnPlay').onclick = () => {
     hostSend({ id: state.id, playing: true, pos: state.pos, at: now() + 1500 });
   }
 };
-
 $('btnNext').onclick = () => {
   if (!songs.length) return;
   const i = state ? songs.findIndex(s => s.id === state.id) : -1;
   hostPlay(songs[(i + 1) % songs.length].id, 0);
 };
-
 function stop() { if (source) { try { source.stop(); } catch (e) {} source = null; } }
-
 function applyState() {
   renderList();
   if (!state || !ctx || $('btnStart').classList.contains('hide') === false) return;
@@ -216,8 +248,9 @@ function applyState() {
   source.buffer = buf;
   source.connect(gain);
   source.start(when, pos);
-  source.onended = () => { if (isHost && state && state.playing && source) { $('btnNext').onclick(); } };
 }
+
+applyLang();
 </script>
 </body>
 </html>
