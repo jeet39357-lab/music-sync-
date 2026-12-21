@@ -31,6 +31,10 @@
   .peer { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.12); }
   .prog { height: 6px; background: rgba(255,255,255,.18); border-radius: 4px; margin-top: 4px; overflow: hidden; }
   .prog > div { height: 100%; width: 0; background: #ff8a3d; }
+  #qrBox { text-align: center; }
+  #qrBox img, #qrBox canvas { background: #fff; padding: 8px; border-radius: 12px; }
+  #scanBox { width: 100%; max-width: 320px; margin: 0 auto; border-radius: 12px; overflow: hidden; background: #000; }
+  #scanBox video { width: 100%; display: block; }
 </style>
 </head>
 <body>
@@ -51,15 +55,19 @@
   <div class="card">
     <input type="text" id="codeIn" data-ph="codePh" inputmode="numeric" maxlength="4">
     <button id="btnJoin" class="grey" data-i="join"></button>
+    <button id="btnScan" class="grey" data-i="scan"></button>
+    <div id="scanBox" class="hide"><video id="scanVideo" playsinline></video></div>
   </div>
   <div id="err" class="small"></div>
 </div>
 
 <div id="room" class="hide">
-  <div class="card">
+  <div class="card" id="qrBox">
     <div class="small" id="role"></div>
     <div class="code" id="codeShow"></div>
     <div class="small" id="count"></div>
+    <div class="small" data-i="scanHint"></div>
+    <div id="qrCanvas"></div>
   </div>
 
   <div id="hostBox" class="hide">
@@ -74,9 +82,6 @@
     <div class="card">
       <div class="small" data-i="auto"></div>
       <div class="small" id="autoNote"></div>
-    </div>
-    <div class="card">
-      <div class="small" data-i="stereo"></div>
     </div>
   </div>
 
@@ -102,28 +107,30 @@
   <button id="btnStart" class="hide" data-i="start"></button>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 /* ---------- भाषाएँ ---------- */
 const T = {
-  hi: { create:'पार्टी बनाओ', codePh:'कोड डालो', namePh:'तुम्हारा नाम', join:'पार्टी ज्वाइन करो', host:'तुम होस्ट हो', speaker:'तुम स्पीकर हो',
+  hi: { create:'पार्टी बनाओ', codePh:'कोड डालो', namePh:'तुम्हारा नाम', join:'पार्टी ज्वाइन करो', scan:'📷 QR स्कैन करो', scanHint:'दूसरे फ़ोन इस QR को स्कैन करके जुड़ सकते हैं', host:'तुम होस्ट हो', speaker:'तुम स्पीकर हो',
         count:'फ़ोन जुड़े हैं', add:'गाने चुनो', play:'▶ प्ले', pause:'⏸ पॉज़', next:'⏭ अगला', prev:'⏮ पिछला',
-        auto:'अपने आप अगला गाना: चालू', stereo:'', guestNote:'ये फ़ोन स्पीकर है। गाने सिर्फ़ होस्ट चला सकता है।',
+        auto:'अपने आप अगला गाना: चालू', guestNote:'ये फ़ोन स्पीकर है। गाने सिर्फ़ होस्ट चला सकता है।',
         vol:'आवाज़', bass:'बास', list:'गाने की सूची', peers:'फ़ोन', mute:'म्यूट', unmute:'अनम्यूट', up:'↑', down:'↓', del:'हटाओ',
         start:'सुनना शुरू करो', uploading:'अपलोड हो रहा: ', loading:'(लोड हो रहा...)', ended:'पार्टी खत्म',
-        code4:'4 अंक का कोड डालो', wrong:'कोड गलत है', noHost:'होस्ट अभी नहीं है, गाने चलते रहेंगे' },
-  en: { create:'Create party', codePh:'Enter code', namePh:'Your name', join:'Join party', host:'You are the host', speaker:'You are a speaker',
+        code4:'4 अंक का कोड डालो', wrong:'कोड गलत है', noHost:'होस्ट अभी नहीं है, गाने चलते रहेंगे', camErr:'कैमरा नहीं खुला' },
+  en: { create:'Create party', codePh:'Enter code', namePh:'Your name', join:'Join party', scan:'📷 Scan QR', scanHint:'Other phones can scan this QR to join', host:'You are the host', speaker:'You are a speaker',
         count:'phones connected', add:'Pick songs', play:'▶ Play', pause:'⏸ Pause', next:'⏭ Next', prev:'⏮ Previous',
-        auto:'Auto next song: on', stereo:'', guestNote:'This phone is a speaker. Only the host can control songs.',
+        auto:'Auto next song: on', guestNote:'This phone is a speaker. Only the host can control songs.',
         vol:'Volume', bass:'Bass', list:'Song list', peers:'Phones', mute:'Mute', unmute:'Unmute', up:'↑', down:'↓', del:'Remove',
         start:'Start listening', uploading:'Uploading: ', loading:'(loading...)', ended:'Party ended',
-        code4:'Enter a 4 digit code', wrong:'Wrong code', noHost:'Host is away, songs keep playing' },
-  gu: { create:'પાર્ટી બનાવો', codePh:'કોડ નાખો', namePh:'તમારું નામ', join:'પાર્ટીમાં જોડાઓ', host:'તમે હોસ્ટ છો', speaker:'તમે સ્પીકર છો',
+        code4:'Enter a 4 digit code', wrong:'Wrong code', noHost:'Host is away, songs keep playing', camErr:'Camera could not open' },
+  gu: { create:'પાર્ટી બનાવો', codePh:'કોડ નાખો', namePh:'તમારું નામ', join:'પાર્ટીમાં જોડાઓ', scan:'📷 QR સ્કેન કરો', scanHint:'બીજા ફોન આ QR સ્કેન કરીને જોડાઈ શકે છે', host:'તમે હોસ્ટ છો', speaker:'તમે સ્પીકર છો',
         count:'ફોન જોડાયેલા છે', add:'ગીતો પસંદ કરો', play:'▶ પ્લે', pause:'⏸ પોઝ', next:'⏭ આગળનું', prev:'⏮ પાછળનું',
-        auto:'આપમેળે આગળનું ગીત: ચાલુ', stereo:'', guestNote:'આ ફોન સ્પીકર છે. ગીતો ફક્ત હોસ્ટ ચલાવી શકે છે.',
+        auto:'આપમેળે આગળનું ગીત: ચાલુ', guestNote:'આ ફોન સ્પીકર છે. ગીતો ફક્ત હોસ્ટ ચલાવી શકે છે.',
         vol:'અવાજ', bass:'બાસ', list:'ગીતોની યાદી', peers:'ફોન', mute:'મ્યૂટ', unmute:'અનમ્યૂટ', up:'↑', down:'↓', del:'કાઢો',
         start:'સાંભળવાનું શરૂ કરો', uploading:'અપલોડ થઈ રહ્યું છે: ', loading:'(લોડ થઈ રહ્યું છે...)', ended:'પાર્ટી પૂરી થઈ',
-        code4:'4 અંકનો કોડ નાખો', wrong:'કોડ ખોટો છે', noHost:'હોસ્ટ અત્યારે નથી, ગીતો ચાલતા રહેશે' }
+        code4:'4 અંકનો કોડ નાખો', wrong:'કોડ ખોટો છે', noHost:'હોસ્ટ અત્યારે નથી, ગીતો ચાલતા રહેશે', camErr:'કેમેરા ખુલ્યો નહીં' }
 };
 let lang = localStorage.getItem('lang') || 'hi';
 let errKey = '', uploadingName = '', peers = 0, peerList = [], isMuted = false, hostHere = true;
@@ -151,12 +158,13 @@ let offset = 0, bestRtt = 1e9;
 let songs = [], state = null, master = 1;
 let ctx, gain, bassEq, panner, source = null;
 const buffers = {};
-const SAVED = 'musicsync_' ;
+const SAVED = 'musicsync_';
 function now() { return Date.now() + offset; }
 
 /* सेशन याद रखना: होस्ट का टोकन, ताकि रीकनेक्ट पर वापस होस्ट बने */
 function saveSession() { localStorage.setItem(SAVED + 'session', JSON.stringify({ code: roomCode, isHost, token: hostToken, name: $('nameIn').value })); }
 function loadSession() { try { return JSON.parse(localStorage.getItem(SAVED + 'session')); } catch (e) { return null; } }
+function clearSession() { localStorage.removeItem(SAVED + 'session'); }
 
 function connect(onOpen) {
   ws = new WebSocket(proto + '://' + location.host);
@@ -198,15 +206,59 @@ function handle(m) {
   if (m.type === 'state') { state = m.state; applyState(); }
   if (m.type === 'ended') { stop(); clearSession(); alert(t('ended')); location.reload(); }
 }
-function clearSession() { localStorage.removeItem(SAVED + 'session'); }
 function showRoom() {
   $('home').classList.add('hide');
   $('room').classList.remove('hide');
   $('codeShow').textContent = roomCode;
+  makeQR();
   if (isHost) $('hostBox').classList.remove('hide');
   else { $('guestBox').classList.remove('hide'); $('btnStart').classList.remove('hide'); }
   applyLang();
 }
+
+/* ---------- QR कोड ---------- */
+function makeQR() {
+  const box = $('qrCanvas');
+  box.innerHTML = '';
+  if (!window.QRCode || !roomCode) return;
+  const url = location.origin + '/?join=' + roomCode;
+  new QRCode(box, { text: url, width: 200, height: 200 });
+}
+
+/* ---------- QR स्कैन ---------- */
+let scanStream = null, scanTimer = null;
+$('btnScan').onclick = async () => {
+  if (scanStream) { stopScan(); return; }
+  try {
+    scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+  } catch (e) { errKey = 'camErr'; applyLang(); return; }
+  const v = $('scanVideo');
+  v.srcObject = scanStream; v.play();
+  $('scanBox').classList.remove('hide');
+  const cv = document.createElement('canvas');
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  scanTimer = setInterval(() => {
+    if (!v.videoWidth || !window.jsQR) return;
+    cv.width = v.videoWidth; cv.height = v.videoHeight;
+    cx.drawImage(v, 0, 0, cv.width, cv.height);
+    const img = cx.getImageData(0, 0, cv.width, cv.height);
+    const code = jsQR(img.data, img.width, img.height);
+    if (code && code.data) {
+      const m = code.data.match(/[?&]join=(\d{4})/);
+      if (m) { stopScan(); $('codeIn').value = m[1]; $('btnJoin').click(); }
+    }
+  }, 300);
+};
+function stopScan() {
+  clearInterval(scanTimer); scanTimer = null;
+  if (scanStream) { scanStream.getTracks().forEach(tr => tr.stop()); scanStream = null; }
+  $('scanBox').classList.add('hide');
+}
+/* लिंक से आए तो कोड अपने आप भर जाए */
+(function autoJoinFromUrl() {
+  const q = new URLSearchParams(location.search).get('join');
+  if (q && /^\d{4}$/.test(q)) $('codeIn').value = q;
+})();
 
 /* ---------- ऑडियो ---------- */
 function initAudio() {
@@ -360,7 +412,6 @@ function renderPeers() {
 }
 
 /* ---------- गाना बजाना, सटीक सिंक ---------- */
-let myDelay = 0;
 function driftFix() {
   if (!state || !state.playing || !ctx || !source || isHost) return;
   const buf = buffers[state.id];
@@ -399,7 +450,7 @@ function applyState() {
   source.onended = () => {
     if (source !== mine) return;
     source = null;
-    if (state && state.playing && $('autoNote')) {
+    if (state && state.playing) {
       ws.send(JSON.stringify({ type: 'ended', id: state.id, n: state.n }));
     }
   };
