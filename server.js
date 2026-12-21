@@ -54,7 +54,9 @@ function scheduleCleanup(c) {
   room.timer = setTimeout(() => { if (rooms[c] && rooms[c].clients.size === 0) destroyRoom(c); }, GRACE_MS);
 }
 
-app.use(express.static(path.join(__dirname, 'public')));
+app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
+app.get('/index.html', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
+app.get('/bg.png', (req, res) => res.sendFile(path.join(__dirname, 'bg.png')));
 app.use('/uploads', express.static(UP));
 
 app.post('/upload/:room', upload.single('song'), (req, res) => {
