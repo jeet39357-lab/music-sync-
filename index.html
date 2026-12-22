@@ -4,6 +4,8 @@
 <meta charset='UTF-8'>
 <meta name='viewport' content='width=device-width, initial-scale=1'>
 <title>Music Sync</title>
+<link rel='manifest' href='manifest.json'>
+<meta name='theme-color' content='#1a1040'>
 <style>
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;font-family:sans-serif;color:#fff;padding:16px;background:linear-gradient(rgba(15,8,40,.45),rgba(15,8,40,.8)),url('bg.png') center/cover fixed #1a1040}
@@ -94,8 +96,7 @@ const T={
 hi:{create:'पार्टी बनाओ',codePh:'6 अंक का कोड',namePh:'तुम्हारा नाम',join:'पार्टी ज्वाइन करो',scan:'📷 QR स्कैन करो',scanHint:'दूसरे फ़ोन इस QR को स्कैन करके जुड़ सकते हैं',host:'तुम होस्ट हो',speaker:'तुम स्पीकर हो',count:'फ़ोन जुड़े हैं',add:'गाने चुनो',play:'▶ प्ले',pause:'⏸ पॉज़',next:'⏭',prev:'⏮',auto:'अपने आप अगला गाना: चालू',guestNote:'ये फ़ोन स्पीकर है। आवाज़ और साउंड सिर्फ़ होस्ट बदल सकता है।',master:'मास्टर कंट्रोल: सारे फ़ोन पर लागू',vol:'आवाज़',bass:'बास',treble:'ट्रेबल',eq:'साउंड मोड',eqN:'नॉर्मल',eqP:'पार्टी',eqV:'वोकल',beat:'💡 बीट लाइट',sync:'सिंक ठीक करो',peers:'फ़ोन',mute:'म्यूट',unmute:'अनम्यूट',del:'हटाओ',start:'सुनना शुरू करो',uploading:'अपलोड: ',loading:'लोड',list:'गाने की सूची',code6:'6 अंक का कोड डालो',wrong:'कोड गलत है',blocked:'बहुत गलत कोशिशें, 5 मिनट रुको',noHost:'होस्ट अभी नहीं है, गाने चलते रहेंगे',camErr:'कैमरा नहीं खुला',leave:'पार्टी छोड़ो',share:'लिंक भेजो',request:'गाना सुझाओ',requested:'रिक्वेस्ट भेज दी',pendingT:'गाने की रिक्वेस्ट',make:'होस्ट बनाओ',full:'जगह भरी है',upErr:'अपलोड नहीं हुआ',offline:'ऑफलाइन, जुड़ रहा है...',copied:'लिंक कॉपी हो गया'},
 en:{create:'Create party',codePh:'6 digit code',namePh:'Your name',join:'Join party',scan:'📷 Scan QR',scanHint:'Other phones can scan this QR to join',host:'You are the host',speaker:'You are a speaker',count:'phones connected',add:'Pick songs',play:'▶ Play',pause:'⏸ Pause',next:'⏭',prev:'⏮',auto:'Auto next song: on',guestNote:'This phone is a speaker. Only the host controls volume and sound.',master:'Master control: applies to all phones',vol:'Volume',bass:'Bass',treble:'Treble',eq:'Sound mode',eqN:'Normal',eqP:'Party',eqV:'Vocal',beat:'💡 Beat light',sync:'Fine tune sync',peers:'Phones',mute:'Mute',unmute:'Unmute',del:'Remove',start:'Start listening',uploading:'Uploading: ',loading:'loading',list:'Song list',code6:'Enter a 6 digit code',wrong:'Wrong code',blocked:'Too many tries, wait 5 minutes',noHost:'Host is away, songs keep playing',camErr:'Camera could not open',leave:'Leave party',share:'Share link',request:'Suggest a song',requested:'Request sent',pendingT:'Song requests',make:'Make host',full:'Room is full',upErr:'Upload failed',offline:'Offline, reconnecting...',copied:'Link copied'},
 gu:{create:'પાર્ટી બનાવો',codePh:'કોડ નાખો',namePh:'તમારું નામ',join:'પાર્ટીમાં જોડાઓ',scan:'📷 QR સ્કેન કરો',scanHint:'બીજા ફોન આ QR સ્કેન કરીને જોડાઈ શકે છે',host:'તમે હોસ્ટ છો',speaker:'તમે સ્પીકર છો',count:'ફોન જોડાયેલા છે',add:'ગીતો પસંદ કરો',play:'▶ પ્લે',pause:'⏸ પોઝ',auto:'આપમેળે આગળનું ગીત: ચાલુ',guestNote:'આ ફોન સ્પીકર છે. અવાજ ફક્ત હોસ્ટ બદલી શકે છે.',master:'માસ્ટર કંટ્રોલ',vol:'અવાજ',bass:'બાસ',list:'ગીતોની યાદી',peers:'ફોન',mute:'મ્યૂટ',unmute:'અનમ્યૂટ',del:'કાઢો',start:'સાંભળવાનું શરૂ કરો',uploading:'અપલોડ: ',wrong:'કોડ ખોટો છે',noHost:'હોસ્ટ અત્યારે નથી, ગીતો ચાલતા રહેશે',camErr:'કેમેરા ખુલ્યો નહીં'}
-};
-let lang=localStorage.getItem('lang')||'hi';
+};let lang=localStorage.getItem('lang')||'hi';
 const t=k=>(T[lang]&&T[lang][k])||T.en[k]||'';
 let errKey='',peers=0,peerList=[],isMuted=false,hostHere=true,mode={shuffle:false,repeat:'all'},pending=[];
 let ctl={vol:1,bass:0,treble:0,eq:'n',beat:true};
@@ -123,13 +124,13 @@ function msg(x){const e=$('toast');e.textContent=x;e.classList.remove('hide');cl
 function updateStatus(){const k=Object.keys(uploads);$('status').textContent=k.length?t('uploading')+k.map(n=>n+' '+uploads[n]+'%').join(', '):t('list');}
 function showAdj(){$('syncVal').textContent=adj+' ms';}
 
-/* सेशन */
+/* session */
 const SK='musicsync_session';
 const saveSession=()=>localStorage.setItem(SK,JSON.stringify({code:roomCode,isHost,token:hostToken,name:$('nameIn').value}));
 const loadSession=()=>{try{return JSON.parse(localStorage.getItem(SK));}catch(e){return null;}};
 const clearSession=()=>localStorage.removeItem(SK);
 
-/* घड़ी का मिलान */
+/* clock sync */
 let samples=[],offset=0;
 const now=()=>Date.now()+offset;
 function addSample(rtt,off){samples.push({rtt,off});if(samples.length>30)samples.shift();const b=[...samples].sort((x,y)=>x.rtt-y.rtt).slice(0,7).map(s=>s.off).sort((x,y)=>x-y);offset=b[Math.floor(b.length/2)];}
@@ -139,7 +140,7 @@ setInterval(ping,5000);
 setInterval(()=>driftFix(),1000);
 setInterval(()=>send({type:'sync',err:lastErr}),3000);
 
-/* कनेक्शन */
+/* connection */
 function open(onOpen){
 ws=new WebSocket(proto+'://'+location.host);const me=ws;
 ws.onopen=()=>{setConn(true);burst();onOpen();};
@@ -189,7 +190,7 @@ if(c&&c.data){const m=c.data.match(/[?&]join=([0-9]{6})/);if(m){stopScan();$('co
 function stopScan(){clearInterval(scanTimer);scanTimer=null;if(scanStream){scanStream.getTracks().forEach(x=>x.stop());scanStream=null;}$('scanBox').classList.add('hide');}
 (function(){const q=new URLSearchParams(location.search).get('join');if(q&&/^[0-9]{6}$/.test(q))$('codeIn').value=q;})();
 
-/* ऑडियो */
+/* audio */
 function buildAudio(){
 ctx=new (window.AudioContext||window.webkitAudioContext)();
 gain=ctx.createGain();
@@ -203,7 +204,7 @@ applyCtl();
 const initAudioQuiet=()=>{if(!ctx)buildAudio();};
 function initAudio(){initAudioQuiet();if(ctx.state!=='running')ctx.resume();keepAlive();}
 
-/* स्क्रीन लॉक पर भी चलते रहना: स्क्रीन जागी रखना, चुपचाप ऑडियो लूप, और लॉक स्क्रीन कंट्रोल */
+/* keep playing with the screen locked */
 let wakeLock=null;
 const SIL='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 async function keepAlive(){
@@ -214,7 +215,7 @@ updateMedia();
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&ctx){if(ctx.state!=='running')ctx.resume();if(roomCode)keepAlive();}});
 
-/* होस्ट का मास्टर कंट्रोल: आवाज़, बास, ट्रेबल, साउंड मोड, बीट लाइट. सब फ़ोन पर यही लगता है */
+/* host master control */
 function applyVolume(){if(gain)gain.gain.value=isMuted?0:ctl.vol;}
 function applyCtl(){
 if(bassEq)bassEq.gain.value=ctl.bass;
@@ -231,13 +232,13 @@ $('treble').oninput=e=>sendCtl({treble:+e.target.value});
 $('eqMode').onchange=e=>{const v=e.target.value;sendCtl({eq:v,bass:v==='p'?8:0,treble:v==='p'?3:v==='v'?6:0});};
 $('btnBeat').onclick=()=>sendCtl({beat:!ctl.beat});
 
-/* सिंक की बारीक सेटिंग, ये हर फ़ोन की अपनी रहती है */
+/* fine sync, per phone */
 function resync(){clearTimeout(resync.tm);resync.tm=setTimeout(applyState,300);}
 $('syncMinus').onclick=()=>{adj=Math.max(-500,adj-10);localStorage.setItem('adj',adj);showAdj();resync();};
 $('syncPlus').onclick=()=>{adj=Math.min(500,adj+10);localStorage.setItem('adj',adj);showAdj();resync();};
 const lat=()=>(ctx.outputLatency||0)+(ctx.baseLatency||0);
 
-/* आरजीबी ग्लो: रंग धीरे घूमते हैं, और बास पर चमक धड़कती है */
+/* RGB glow */
 let hue=270;
 (function glowLoop(){
 hue=(hue+0.25)%360;
@@ -251,7 +252,7 @@ r.setProperty('--gl',(0.25+s*0.6).toFixed(2));
 requestAnimationFrame(glowLoop);
 })();
 
-/* गाना बजाना, सटीक सिंक. अगला गाना पहले से शेड्यूल होता है, ताकि बीच में गैप न रहे और हल्का क्रॉसफेड हो */
+/* play songs, exact sync, next song is scheduled early with a crossfade */
 const XF=1.5;
 let cur=null,nextSrc=null,nextKey='';
 function killSrc(o){if(!o)return;o.s.onended=null;try{o.g.gain.cancelScheduledValues(0);o.s.stop();}catch(e){}try{o.s.disconnect();o.g.disconnect();}catch(e){}}
@@ -282,7 +283,6 @@ const mine=cur;
 cur.s.onended=()=>{if(cur!==mine)return;cur=null;source=null;if(state&&state.playing)send({type:'ended',id:state.id,n:state.n});};
 scheduleNext();
 }
-/* अगला गाना: मौजूदा गाने के खत्म होने से XF सेकंड पहले, उसी वक़्त पर सब फ़ोन में शुरू */
 function scheduleNext(){
 if(!ctx||ctx.state!=='running'||!cur||!state||!state.playing)return;
 const nid=state.next;
@@ -300,7 +300,6 @@ nextSrc=mk(nb,when,0,true);nextKey=key;
 const me=nextSrc;
 const serverAt=state.at+((when-startCtx)*1000)+0;
 me.s.onended=()=>{};
-/* जब वर्तमान गाना खत्म हो, तो अगले को वर्तमान मान लो और सर्वर को बताओ */
 cur.s.onended=()=>{
 if(!state||!state.playing||nextSrc!==me)return;
 const oldId=state.id,oldN=state.n;
@@ -318,7 +317,7 @@ const err=(real-exp)*1000;lastErr=Math.round(err);
 if(Math.abs(err)>40&&Math.abs(err)<3000&&Date.now()-lastFix>4000){lastFix=Date.now();applyState();}
 }
 
-/* कैश: IndexedDB */
+/* cache: IndexedDB */
 let dbp=null;
 function idb(){if(dbp)return dbp;dbp=new Promise((res,rej)=>{const r=indexedDB.open('musicsync',1);r.onupgradeneeded=()=>r.result.createObjectStore('songs');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});return dbp;}
 async function idbGet(id){try{const d=await idb();return await new Promise(res=>{const q=d.transaction('songs').objectStore('songs').get(id);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null);});}catch(e){return null;}}
@@ -326,7 +325,7 @@ async function idbPut(id,ab){try{const d=await idb();d.transaction('songs','read
 async function idbPrune(keep){try{const d=await idb();const st=d.transaction('songs','readwrite').objectStore('songs');const q=st.openKeyCursor();q.onsuccess=()=>{const c=q.result;if(c){if(!keep.includes(c.key))st.delete(c.key);c.continue();}};}catch(e){}}
 async function idbClear(){try{const d=await idb();await new Promise(res=>{const tx=d.transaction('songs','readwrite');tx.objectStore('songs').clear();tx.oncomplete=tx.onerror=tx.onabort=()=>res();});}catch(e){}}
 
-/* गाने लोड करना, चल रहा गाना सबसे पहले, फिर अगला */
+/* load songs, current first, then next */
 let preloading=false,rt=null;
 const renderSoon=()=>{if(rt)return;rt=setTimeout(()=>{rt=null;renderList();},250);};
 async function preload(){
@@ -367,7 +366,7 @@ if(state&&state.id===s.id)applyState();
 else if(state&&state.next===s.id)scheduleNext();
 }
 
-/* अपलोड, परसेंट के साथ, एक साथ दो */
+/* upload with percent, two at a time */
 function xhrUpload(file,headers,onP){
 return new Promise((res,rej)=>{
 const x=new XMLHttpRequest();x.open('POST','/upload/'+roomCode);
@@ -385,7 +384,7 @@ catch(err){msg(err===413?t('full'):t('upErr'));}
 delete uploads[f.name];updateStatus();
 }
 
-/* बटन */
+/* buttons */
 $('btnCreate').onclick=()=>{isHost=true;initAudio();open(()=>send({type:'create',name:$('nameIn').value}));};
 $('btnJoin').onclick=()=>{const c=$('codeIn').value.trim();if(c.length!==6){errKey='code6';applyLang();return;}errKey='';isHost=false;initAudio();open(()=>send({type:'join',code:c,name:$('nameIn').value}));};
 $('btnStart').onclick=()=>{initAudio();applyState();};
@@ -405,7 +404,7 @@ $('btnShuffle').onclick=()=>send({type:'mode',shuffle:!mode.shuffle,repeat:mode.
 $('btnRepeat').onclick=()=>send({type:'mode',shuffle:mode.shuffle,repeat:{all:'one',one:'off',off:'all'}[mode.repeat]});
 function renderMode(){$('btnShuffle').classList.toggle('on',!!mode.shuffle);$('btnRepeat').textContent={all:'🔁',one:'🔂',off:'🔁 ✕'}[mode.repeat]||'🔁';}
 
-/* सूचियाँ */
+/* lists */
 function renderList(){
 $('list').innerHTML='';
 songs.forEach((s,i)=>{
@@ -448,7 +447,7 @@ $('pendingList').appendChild(r);
 });
 }
 
-/* अभी क्या बज रहा है, और लॉक स्क्रीन */
+/* now playing and lock screen */
 const fmt=x=>Math.floor(x/60)+':'+String(Math.floor(x%60)).padStart(2,'0');
 setInterval(()=>{
 const s=state&&songs.find(x=>x.id===state.id);
@@ -465,7 +464,7 @@ navigator.mediaSession.playbackState=state&&state.playing?'playing':'paused';
 }
 if('mediaSession' in navigator){[['play','btnPlay'],['pause','btnPause'],['nexttrack','btnNext'],['previoustrack','btnPrev']].forEach(a=>{try{navigator.mediaSession.setActionHandler(a[0],()=>{if(isHost)$(a[1]).click();});}catch(e){}});}
 
-/* शुरुआत */
+/* start */
 applyLang();
 (function(){const s=loadSession();if(!s||!s.code)return;roomCode=s.code;isHost=!!s.isHost;hostToken=s.token||'';$('nameIn').value=s.name||'';open(sendJoin);})();
 </script>
