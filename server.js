@@ -19,6 +19,7 @@ if (!fs.existsSync(UP)) fs.mkdirSync(UP);
 const MAX_FILE = 80 * 1024 * 1024;
 const MAX_ROOM = 400 * 1024 * 1024;
 const GRACE_MS = 10 * 60 * 1000;
+const LEAD_MS = 1500; /* अगला गाना इतना पहले शुरू होगा */
 
 const upload = multer({
   dest: UP,
@@ -31,7 +32,6 @@ const upload = multer({
 
 const rooms = {};
 const rid = n => crypto.randomBytes(n || 6).toString('hex');
-
 function code() {
   let c;
   do { c = String(100000 + Math.floor(Math.random() * 900000)); } while (rooms[c]);
@@ -59,7 +59,7 @@ function persist() {
     const o = {};
     for (const c in rooms) {
       const r = rooms[c];
-      o[c] = { hostToken: r.hostToken, songs: r.songs, pending: r.pending, mode: r.mode };
+      o[c] = { hostToken: r.hostToken, songs: r.songs, pending: r.pending, mode: r.mode, ctl: r.ctl };
     }
     fs.writeFile(DB, JSON.stringify(o), () => {});
   }, 500);
@@ -79,8 +79,27 @@ function sendClients(room) {
 function roomSize(room) {
   return room.songs.concat(room.pending).reduce((a, s) => a + (s.size || 0), 0);
 }
+
+/* होस्ट के कंट्रोल: आवाज़, बास, ट्रेबल, साउंड मोड, लाइट. ये सब फ़ोन पर लागू होते हैं */
+function defaultCtl() { return { vol: 1, bass: 0, treble: 0, eq: 'n', beat: true }; }
+function cleanCtl(m, old) {
+  const c = Object.assign({}, old || defaultCtl());
+  if (m.vol != null) c.vol = Math.max(0, Math.min(1, +m.vol || 0));
+  if (m.bass != null) c.bass = Math.max(0, Math.min(12, Math.round(+m.bass || 0)));
+  if (m.treble != null) c.treble = Math.max(0, Math.min(12, Math.round(+m.treble || 0)));
+  if (m.eq != null) c.eq = ['n', 'p', 'v'].includes(m.eq) ? m.eq : 'n';
+  if (m.beat != null) c.beat = !!m.beat;
+  return c;
+}
+
+/* state में next: अगला गाना पहले से तय, ताकि सबके फ़ोन उसे ठीक एक ही पल पर शुरू करें */
+function pickNext(room, fromId) {
+  const nid = nextId(room, fromId, false);
+  return nid;
+}
 function setState(room, st) {
   room.state = Object.assign({}, st, { n: ++room.seq });
+  room.state.next = room.state.playing && room.state.id ? pickNext(room, room.state.id) : null;
   broadcast(room, { type: 'state', state: room.state });
 }
 function playSong(room, id) {
@@ -99,13 +118,20 @@ function nextId(room, fromId, force) {
   if (!force && i + 1 >= L.length && room.mode.repeat === 'off') return null;
   return L[(i + 1) % L.length].id;
 }
+
+/* गाना ख़त्म होने पर: क्लाइंट 'ended' भेजता है. अगर अगला गाना पहले से शुरू हो चुका है तो कुछ नहीं करना */
 function advance(room, fromId, fromN) {
   const st = room.state;
   if (!st || st.id !== fromId || st.n !== fromN || !st.playing) return;
-  const nid = nextId(room, fromId, false);
-  if (nid) playSong(room, nid);
-  else setState(room, { id: fromId, playing: false, pos: 0, at: Date.now() });
+  const nid = st.next || nextId(room, fromId, false);
+  if (nid) {
+    /* अगर पिछले गाने से ठीक आगे का समय आ चुका है, तो बिना गैप के शुरू करो */
+    setState(room, { id: nid, playing: true, pos: 0, at: Date.now() + 300 });
+  } else {
+    setState(room, { id: fromId, playing: false, pos: 0, at: Date.now() });
+  }
 }
+
 function killFile(id) { fs.unlink(path.join(UP, path.basename(String(id))), () => {}); }
 function destroyRoom(c) {
   const room = rooms[c];
@@ -165,7 +191,6 @@ wss.on('connection', (ws, req) => {
   ws.ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
   ws.on('pong', () => { ws.alive = true; });
   ws.on('error', () => {});
-
   ws.on('message', raw => {
     let m;
     try { m = JSON.parse(raw); } catch (e) { return; }
@@ -176,13 +201,14 @@ wss.on('connection', (ws, req) => {
       if (Object.keys(rooms).length >= 300) return send(ws, { type: 'error', msg: 'busy' });
       const c = code();
       const room = { host: ws, hostToken: rid() + rid(), clients: new Set([ws]), songs: [], pending: [],
-        state: null, seq: 0, mode: { shuffle: false, repeat: 'all' }, timer: null };
+        state: null, seq: 0, mode: { shuffle: false, repeat: 'all' }, ctl: defaultCtl(), timer: null };
       rooms[c] = room;
       ws.room = c; ws.isHost = true;
       ws.name = String(m.name || 'होस्ट').slice(0, 20);
       ws.avatar = String(m.avatar || '').slice(0, 4);
       send(ws, { type: 'created', code: c, token: room.hostToken, cid: ws.cid });
       send(ws, { type: 'mode', mode: room.mode });
+      send(ws, { type: 'ctl', ctl: room.ctl });
       persist();
       return sendClients(room);
     }
@@ -201,6 +227,7 @@ wss.on('connection', (ws, req) => {
       send(ws, { type: 'joined', code: ws.room, isHost, cid: ws.cid });
       send(ws, { type: 'songs', songs: room.songs });
       send(ws, { type: 'mode', mode: room.mode });
+      send(ws, { type: 'ctl', ctl: room.ctl });
       if (isHost) send(ws, { type: 'pending', list: room.pending });
       if (room.state) send(ws, { type: 'state', state: room.state });
       return sendClients(room);
@@ -223,6 +250,11 @@ wss.on('connection', (ws, req) => {
 
     if (!ws.isHost) return;
 
+    if (m.type === 'ctl') {
+      room.ctl = cleanCtl(m, room.ctl);
+      persist();
+      return broadcast(room, { type: 'ctl', ctl: room.ctl });
+    }
     if (m.type === 'state') {
       const s = m.state;
       if (!s || !room.songs.some(x => x.id === s.id)) return;
@@ -238,6 +270,11 @@ wss.on('connection', (ws, req) => {
     if (m.type === 'mode') {
       room.mode.shuffle = !!m.shuffle;
       room.mode.repeat = ['off', 'all', 'one'].includes(m.repeat) ? m.repeat : 'all';
+      /* मोड बदला तो अगला गाना फिर से तय करो */
+      if (room.state && room.state.playing) {
+        room.state.next = pickNext(room, room.state.id);
+        broadcast(room, { type: 'next', id: room.state.id, n: room.state.n, next: room.state.next });
+      }
       persist();
       return broadcast(room, { type: 'mode', mode: room.mode });
     }
@@ -319,7 +356,8 @@ try {
       host: null, hostToken: o[c].hostToken, clients: new Set(),
       songs: (o[c].songs || []).filter(s => fs.existsSync(path.join(UP, s.id))),
       pending: o[c].pending || [], state: null, seq: 0,
-      mode: o[c].mode || { shuffle: false, repeat: 'all' }, timer: null
+      mode: o[c].mode || { shuffle: false, repeat: 'all' },
+      ctl: o[c].ctl || defaultCtl(), timer: null
     };
     scheduleCleanup(c);
   }
