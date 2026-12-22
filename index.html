@@ -1,149 +1,347 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang='hi'>
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1'>
 <title>Music Sync</title>
 <style>
-  * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100vh; font-family: sans-serif; color: #fff; padding: 16px;
-    background: linear-gradient(rgba(15,8,40,.45), rgba(15,8,40,.8)), url('bg.png') center/cover fixed #1a1040; }
-  body.light { color: #111; background: linear-gradient(rgba(255,255,255,.55), rgba(255,255,255,.85)), url('bg.png') center/cover fixed #f3efff; }
-  .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 8px; flex-wrap: wrap; }
-  h1 { font-size: 22px; margin: 0; }
-  .langs { display: flex; gap: 6px; }
-  .langs button { width: auto; margin: 0; padding: 6px 12px; font-size: 13px; background: rgba(255,255,255,.15); color: inherit; backdrop-filter: blur(6px); box-shadow: none; }
-  .langs button.active { background: #ff8a3d; color: #000; }
-  button { background: linear-gradient(90deg, #ff8a3d, #ff4f8b); color: #fff; border: 0; border-radius: 24px; padding: 14px 20px; font-size: 16px; font-weight: bold; margin: 4px 0; width: 100%; box-shadow: 0 4px 18px rgba(255,100,120,.35); }
-  button.grey { background: rgba(255,255,255,.18); color: inherit; box-shadow: none; backdrop-filter: blur(6px); }
-  body.light button.grey { background: rgba(0,0,0,.1); }
-  button.on { background: #ff8a3d; color: #000; }
-  button:disabled { opacity: .45; }
-  input[type=text], select { width: 100%; padding: 14px; font-size: 20px; border-radius: 12px; border: 0; text-align: center; margin: 8px 0; background: rgba(255,255,255,.9); color: #000; }
-  select { font-size: 16px; padding: 10px; }
-  .card { background: rgba(20,12,50,.55); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.15); border-radius: 16px; padding: 14px; margin: 12px 0; }
-  body.light .card { background: rgba(255,255,255,.7); border-color: rgba(0,0,0,.1); }
-  .code { font-size: 40px; letter-spacing: 8px; text-align: center; color: #ffb36b; }
-  body.light .code { color: #d2601a; }
-  .song { padding: 10px 6px; border-bottom: 1px solid rgba(255,255,255,.15); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .song.over { background: rgba(255,138,61,.3); }
-  .song .nm { flex: 1; min-width: 120px; }
-  .song .mini { width: auto; margin: 0; padding: 6px 10px; font-size: 13px; }
-  .song .handle { cursor: grab; touch-action: none; padding: 4px 8px; font-size: 18px; }
-  .song.on { color: #ffb36b; font-weight: bold; }
-  body.light .song.on { color: #d2601a; }
-  .small { color: #ddd; font-size: 14px; }
-  body.light .small { color: #333; }
-  .hide { display: none !important; }
-  input[type=range] { width: 100%; }
-  .row2 { display: flex; gap: 8px; }
-  .row2 button { margin: 4px 0; }
-  .peer { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.12); gap: 6px; }
-  .peer .mini { width: auto; margin: 0; padding: 6px 10px; font-size: 13px; }
-  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: #888; }
-  .prog { height: 6px; background: rgba(255,255,255,.18); border-radius: 4px; margin-top: 4px; overflow: hidden; width: 100%; }
-  .prog > div { height: 100%; width: 0; background: #ff8a3d; }
-  .prog.big { height: 8px; margin: 8px 0; }
-  #qrBox { text-align: center; }
-  #qrBox img, #qrBox canvas { background: #fff; padding: 8px; border-radius: 12px; }
-  #scanBox { width: 100%; max-width: 320px; margin: 0 auto; border-radius: 12px; overflow: hidden; background: #000; }
-  #scanBox video { width: 100%; display: block; }
-  #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: rgba(0,0,0,.85); color: #fff; padding: 10px 18px; border-radius: 20px; font-size: 14px; z-index: 9; }
+*{box-sizing:border-box}body{margin:0;min-height:100vh;font-family:sans-serif;color:#fff;padding:16px;background:linear-gradient(rgba(15,8,40,.45),rgba(15,8,40,.8)),url('bg.png') center/cover fixed #1a1040}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}h1{font-size:22px;margin:0}.langs{display:flex;gap:6px}
+.langs button{width:auto;margin:0;padding:6px 12px;font-size:13px;background:rgba(255,255,255,.15)}.langs button.active{background:#ff8a3d;color:#000}
+button{background:linear-gradient(90deg,#ff8a3d,#ff4f8b);color:#fff;border:0;border-radius:24px;padding:14px 20px;font-size:16px;font-weight:bold;margin:4px 0;width:100%}
+button.grey{background:rgba(255,255,255,.18)}button.on{background:#ff8a3d;color:#000}
+input[type=text],select{width:100%;padding:14px;font-size:20px;border-radius:12px;border:0;text-align:center;margin:8px 0;background:rgba(255,255,255,.9);color:#000}
+.card{background:rgba(20,12,50,.55);border:1px solid rgba(255,255,255,.15);border-radius:16px;padding:14px;margin:12px 0}
+.code{font-size:40px;letter-spacing:8px;text-align:center;color:#ffb36b}
+.song,.peer{padding:8px 0;border-bottom:1px solid rgba(255,255,255,.15);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.song .nm{flex:1;min-width:120px}.mini{width:auto!important;margin:0!important;padding:6px 10px!important;font-size:13px!important}
+.song.on{color:#ffb36b;font-weight:bold}.small{color:#ddd;font-size:14px}.hide{display:none!important}
+input[type=range]{width:100%}.row2{display:flex;gap:8px}.row2 button{margin:4px 0}
+.prog{height:6px;background:rgba(255,255,255,.18);border-radius:4px;margin-top:4px;overflow:hidden;width:100%}.prog>div{height:100%;width:0;background:#ff8a3d}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:#888}
+#qrBox{text-align:center}#qrBox canvas,#qrBox img{background:#fff;padding:8px;border-radius:12px}
+#scanBox{width:100%;max-width:320px;margin:0 auto;border-radius:12px;overflow:hidden;background:#000}#scanBox video{width:100%;display:block}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(0,0,0,.85);padding:10px 18px;border-radius:20px;font-size:14px}
 </style>
 </head>
 <body>
-
-<div class="top">
-  <h1>🎵 Music Sync</h1>
-  <div class="langs">
-    <button data-lang="hi">हिंदी</button>
-    <button data-lang="en">English</button>
-    <button data-lang="gu">ગુજરાતી</button>
-    <button id="btnTheme">🌓</button>
-  </div>
+<div class='top'><h1>🎵 Music Sync</h1><div class='langs'><button data-lang='hi'>हिंदी</button><button data-lang='en'>English</button><button data-lang='gu'>ગુજરાતી</button></div></div>
+<div id='home'>
+<div class='card'><input type='text' id='nameIn' data-ph='namePh' maxlength='20'><button id='btnCreate' data-i='create'></button></div>
+<div class='card'><input type='text' id='codeIn' data-ph='codePh' inputmode='numeric' maxlength='6'><button id='btnJoin' class='grey' data-i='join'></button><button id='btnScan' class='grey' data-i='scan'></button><div id='scanBox' class='hide'><video id='scanVideo' playsinline muted></video></div></div>
+<div id='err' class='small'></div>
 </div>
-
-<div id="home">
-  <div class="card">
-    <select id="avIn">
-      <option>🎧</option><option>🎤</option><option>🎸</option><option>🥁</option><option>🎹</option>
-      <option>🎷</option><option>🎺</option><option>🦄</option><option>🔥</option><option>😎</option>
-    </select>
-    <input type="text" id="nameIn" data-ph="namePh" maxlength="20">
-    <button id="btnCreate" data-i="create"></button>
-  </div>
-  <div class="card">
-    <input type="text" id="codeIn" data-ph="codePh" inputmode="numeric" maxlength="6">
-    <button id="btnJoin" class="grey" data-i="join"></button>
-    <button id="btnScan" class="grey" data-i="scan"></button>
-    <div id="scanBox" class="hide"><video id="scanVideo" playsinline muted></video></div>
-  </div>
-  <div id="err" class="small"></div>
+<div id='room' class='hide'>
+<button id='btnStart' class='hide' data-i='start'></button>
+<div class='card' id='qrBox'><div class='small' id='role'></div><div class='small' id='conn'></div><div class='code' id='codeShow'></div><div class='small' id='count'></div><div class='small' data-i='scanHint'></div><div id='qrCanvas'></div>
+<div class='row2'><button id='btnShare' class='grey' data-i='share'></button><button id='btnLeave' class='grey' data-i='leave'></button></div></div>
+<div class='card'><div id='npName'>—</div><div class='prog'><div id='npFill'></div></div><div class='small' id='npTime'></div></div>
+<div id='hostBox' class='hide'>
+<input type='file' id='file' accept='audio/*' multiple class='hide'><button id='btnAdd' data-i='add'></button>
+<div class='row2'><button id='btnPrev' class='grey' data-i='prev'></button><button id='btnPlay' data-i='play'></button><button id='btnPause' class='grey' data-i='pause'></button><button id='btnNext' class='grey' data-i='next'></button></div>
+<div class='row2'><button id='btnShuffle' class='grey'>🔀</button><button id='btnRepeat' class='grey'>🔁</button></div>
+<div class='card hide' id='pendingCard'><div class='small' data-i='pendingT'></div><div id='pendingList'></div></div>
+<div class='card'><div class='small' data-i='auto'></div><div class='small' id='autoNote'></div></div>
 </div>
-
-<div id="room" class="hide">
-  <button id="btnStart" class="hide" data-i="start"></button>
-
-  <div class="card" id="qrBox">
-    <div class="small" id="role"></div>
-    <div class="small" id="conn"></div>
-    <div class="code" id="codeShow"></div>
-    <div class="small" id="count"></div>
-    <div class="small" data-i="scanHint"></div>
-    <div id="qrCanvas"></div>
-    <div class="row2">
-      <button id="btnShare" class="grey" data-i="share"></button>
-      <button id="btnLeave" class="grey" data-i="leave"></button>
-    </div>
-  </div>
-
-  <div class="card">
-    <div id="npName">—</div>
-    <div class="prog big"><div id="npFill"></div></div>
-    <div class="small" id="npTime"></div>
-  </div>
-
-  <div id="hostBox" class="hide">
-    <input type="file" id="file" accept="audio/*" multiple class="hide">
-    <button id="btnAdd" data-i="add"></button>
-    <div class="row2">
-      <button id="btnPrev" class="grey" data-i="prev"></button>
-      <button id="btnPlay" data-i="play"></button>
-      <button id="btnPause" class="grey" data-i="pause"></button>
-      <button id="btnNext" class="grey" data-i="next"></button>
-    </div>
-    <div class="row2">
-      <button id="btnShuffle" class="grey">🔀</button>
-      <button id="btnRepeat" class="grey">🔁</button>
-    </div>
-    <div class="card hide" id="pendingCard">
-      <div class="small" data-i="pendingT"></div>
-      <div id="pendingList"></div>
-    </div>
-    <div class="card"><div class="small" data-i="auto"></div><div class="small" id="autoNote"></div></div>
-  </div>
-
-  <div id="guestBox" class="hide card">
-    <div class="small" data-i="guestNote"></div>
-    <input type="file" id="fileReq" accept="audio/*" multiple class="hide">
-    <button id="btnReq" class="grey" data-i="request"></button>
-  </div>
-
-  <div class="card">
-    <div class="small" data-i="vol"></div>
-    <input type="range" id="vol" min="0" max="1" step="0.01" value="1">
-    <div class="small" data-i="bass"></div>
-    <input type="range" id="bass" min="0" max="12" step="1" value="0">
-    <div class="small" data-i="treble"></div>
-    <input type="range" id="treble" min="0" max="12" step="1" value="0">
-    <div class="small" data-i="eq"></div>
-    <select id="eqMode">
-      <option value="n" data-i="eqN"></option>
-      <option value="p" data-i="eqP"></option>
-      <option value="v" data-i="eqV"></option>
-    </select>
-    <div class="small" data-i="sync"></div>
-    <div class="row2">
-      <button id="syncMinus" class="grey">−</button>
-      <div id="syncVal" class="small" style="align-self:center;min-width:90px;text-align:center"></div>
-      <button id="sy
+<div id='guestBox' class='hide card'><div class='small' data-i='guestNote'></div><input type='file' id='fileReq' accept='audio/*' multiple class='hide'><button id='btnReq' class='grey' data-i='request'></button></div>
+<div class='card'>
+<div class='small' data-i='vol'></div><input type='range' id='vol' min='0' max='1' step='0.01' value='1'>
+<div class='small' data-i='bass'></div><input type='range' id='bass' min='0' max='12' step='1' value='0'>
+<div class='small' data-i='treble'></div><input type='range' id='treble' min='0' max='12' step='1' value='0'>
+<div class='small' data-i='eq'></div><select id='eqMode'><option value='n' data-i='eqN'></option><option value='p' data-i='eqP'></option><option value='v' data-i='eqV'></option></select>
+<div class='small' data-i='sync'></div><div class='row2'><button id='syncMinus' class='grey'>−</button><div id='syncVal' class='small' style='align-self:center;min-width:90px;text-align:center'></div><button id='syncPlus' class='grey'>+</button></div>
+</div>
+<div class='card'><div class='small' id='status'></div><div id='list'></div></div>
+<div class='card'><div class='small' data-i='peers'></div><div id='peers'></div></div>
+</div>
+<div id='toast' class='hide'></div>
+<script src='https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js'></script>
+<script src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js'></script>
+<script>
+const $=id=>document.getElementById(id);
+const T={
+hi:{create:'पार्टी बनाओ',codePh:'6 अंक का कोड',namePh:'तुम्हारा नाम',join:'पार्टी ज्वाइन करो',scan:'📷 QR स्कैन करो',scanHint:'दूसरे फ़ोन इस QR को स्कैन करके जुड़ सकते हैं',host:'तुम होस्ट हो',speaker:'तुम स्पीकर हो',count:'फ़ोन जुड़े हैं',add:'गाने चुनो',play:'▶ प्ले',pause:'⏸ पॉज़',next:'⏭',prev:'⏮',auto:'अपने आप अगला गाना: चालू',guestNote:'ये फ़ोन स्पीकर है। गाने सिर्फ़ होस्ट चला सकता है।',vol:'आवाज़',bass:'बास',treble:'ट्रेबल',eq:'साउंड मोड',eqN:'नॉर्मल',eqP:'पार्टी',eqV:'वोकल',sync:'सिंक ठीक करो',list:'गाने की सूची',peers:'फ़ोन',mute:'म्यूट',unmute:'अनम्यूट',del:'हटाओ',start:'सुनना शुरू करो',uploading:'अपलोड: ',loading:'लोड',code6:'6 अंक का कोड डालो',wrong:'कोड गलत है',blocked:'बहुत गलत कोशिशें, 5 मिनट रुको',noHost:'होस्ट अभी नहीं है, गाने चलते रहेंगे',camErr:'कैमरा नहीं खुला',leave:'पार्टी छोड़ो',share:'लिंक भेजो',request:'गाना सुझाओ',requested:'रिक्वेस्ट भेज दी',pendingT:'गाने की रिक्वेस्ट',make:'होस्ट बनाओ',full:'जगह भरी है',upErr:'अपलोड नहीं हुआ',offline:'ऑफलाइन, जुड़ रहा है...',copied:'लिंक कॉपी हो गया'},
+en:{create:'Create party',codePh:'6 digit code',namePh:'Your name',join:'Join party',scan:'📷 Scan QR',scanHint:'Other phones can scan this QR to join',host:'You are the host',speaker:'You are a speaker',count:'phones connected',add:'Pick songs',play:'▶ Play',pause:'⏸ Pause',next:'⏭',prev:'⏮',auto:'Auto next song: on',guestNote:'This phone is a speaker. Only the host can control songs.',vol:'Volume',bass:'Bass',treble:'Treble',eq:'Sound mode',eqN:'Normal',eqP:'Party',eqV:'Vocal',sync:'Fine tune sync',list:'Song list',peers:'Phones',mute:'Mute',unmute:'Unmute',del:'Remove',start:'Start listening',uploading:'Uploading: ',loading:'loading',code6:'Enter a 6 digit code',wrong:'Wrong code',blocked:'Too many tries, wait 5 minutes',noHost:'Host is away, songs keep playing',camErr:'Camera could not open',leave:'Leave party',share:'Share link',request:'Suggest a song',requested:'Request sent',pendingT:'Song requests',make:'Make host',full:'Room is full',upErr:'Upload failed',offline:'Offline, reconnecting...',copied:'Link copied'},
+gu:{create:'પાર્ટી બનાવો',codePh:'કોડ નાખો',namePh:'તમારું નામ',join:'પાર્ટીમાં જોડાઓ',scan:'📷 QR સ્કેન કરો',scanHint:'બીજા ફોન આ QR સ્કેન કરીને જોડાઈ શકે છે',host:'તમે હોસ્ટ છો',speaker:'તમે સ્પીકર છો',count:'ફોન જોડાયેલા છે',add:'ગીતો પસંદ કરો',play:'▶ પ્લે',pause:'⏸ પોઝ',auto:'આપમેળે આગળનું ગીત: ચાલુ',guestNote:'આ ફોન સ્પીકર છે. ગીતો ફક્ત હોસ્ટ ચલાવી શકે છે.',vol:'અવાજ',bass:'બાસ',list:'ગીતોની યાદી',peers:'ફોન',mute:'મ્યૂટ',unmute:'અનમ્યૂટ',del:'કાઢો',start:'સાંભળવાનું શરૂ કરો',uploading:'અપલોડ: ',wrong:'કોડ ખોટો છે',noHost:'હોસ્ટ અત્યારે નથી, ગીતો ચાલતા રહેશે',camErr:'કેમેરા ખુલ્યો નહીં'}
+};
+let lang=localStorage.getItem('lang')||'hi';
+const t=k=>(T[lang]&&T[lang][k])||T.en[k]||'';
+let errKey='',peers=0,peerList=[],isMuted=false,hostHere=true,mode={shuffle:false,repeat:'all'},pending=[];
+const proto=location.protocol==='https:'?'wss':'ws';
+let ws,isHost=false,roomCode='',myCid='',hostToken='';
+let songs=[],state=null,ctx,gain,bassEq,trebEq,source=null,startCtx=0,startPos=0,lastFix=0,lastErr=0;
+let adj=+localStorage.getItem('adj')||0;
+const buffers={},prog={},uploads={};
+const ready=id=>buffers[id] instanceof AudioBuffer;
+const send=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));};
+function applyLang(){
+document.documentElement.lang=lang;
+document.querySelectorAll('[data-i]').forEach(e=>e.textContent=t(e.dataset.i));
+document.querySelectorAll('[data-ph]').forEach(e=>e.placeholder=t(e.dataset.ph));
+document.querySelectorAll('[data-lang]').forEach(b=>b.classList.toggle('active',b.dataset.lang===lang));
+$('err').textContent=errKey?t(errKey):'';
+$('role').textContent=roomCode?(isHost?t('host'):t('speaker')):'';
+$('count').textContent=peers?peers+' '+t('count'):'';
+$('autoNote').textContent=hostHere?'':t('noHost');
+renderList();renderPeers();renderPending();renderMode();updateStatus();showAdj();setConn(ws&&ws.readyState===1);
+}
+document.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{lang=b.dataset.lang;localStorage.setItem('lang',lang);applyLang();});
+function setConn(ok){$('conn').textContent=ok?'🟢':'🔴 '+t('offline');}
+function msg(x){const e=$('toast');e.textContent=x;e.classList.remove('hide');clearTimeout(msg.tm);msg.tm=setTimeout(()=>e.classList.add('hide'),2500);}
+function updateStatus(){const k=Object.keys(uploads);$('status').textContent=k.length?t('uploading')+k.map(n=>n+' '+uploads[n]+'%').join(', '):t('list');}
+function showAdj(){$('syncVal').textContent=adj+' ms';}
+/* सेशन */
+const SK='musicsync_session';
+const saveSession=()=>localStorage.setItem(SK,JSON.stringify({code:roomCode,isHost,token:hostToken,name:$('nameIn').value}));
+const loadSession=()=>{try{return JSON.parse(localStorage.getItem(SK));}catch(e){return null;}};
+const clearSession=()=>localStorage.removeItem(SK);
+/* घड़ी का मिलान: कई नमूनों का बीच वाला मान */
+let samples=[],offset=0;
+const now=()=>Date.now()+offset;
+function addSample(rtt,off){samples.push({rtt,off});if(samples.length>30)samples.shift();const b=[...samples].sort((x,y)=>x.rtt-y.rtt).slice(0,7).map(s=>s.off).sort((x,y)=>x-y);offset=b[Math.floor(b.length/2)];}
+const ping=()=>send({type:'ping',t0:Date.now()});
+function burst(){for(let i=0;i<8;i++)setTimeout(ping,i*150);}
+setInterval(ping,5000);
+setInterval(()=>driftFix(),1000);
+setInterval(()=>send({type:'sync',err:lastErr}),3000);
+/* कनेक्शन */
+function open(onOpen){
+ws=new WebSocket(proto+'://'+location.host);const me=ws;
+ws.onopen=()=>{setConn(true);burst();onOpen();};
+ws.onmessage=e=>handle(JSON.parse(e.data));
+ws.onclose=()=>{setConn(false);if(roomCode&&ws===me)setTimeout(reconnect,1500);};
+}
+const sendJoin=()=>send({type:'join',code:roomCode,token:isHost?hostToken:'',name:$('nameIn').value});
+function reconnect(){if(!roomCode||(ws&&ws.readyState<2))return;open(sendJoin);}
+window.addEventListener('online',reconnect);
+function handle(m){
+if(m.type==='pong'){const t1=Date.now(),rtt=t1-m.t0;if(rtt<1500)addSample(rtt,m.ts+rtt/2-t1);}
+else if(m.type==='created'){roomCode=m.code;hostToken=m.token;myCid=m.cid;saveSession();showRoom();}
+else if(m.type==='joined'){roomCode=m.code;myCid=m.cid;isHost=!!m.isHost;saveSession();showRoom();}
+else if(m.type==='error'){
+if(!$('home').classList.contains('hide')){roomCode='';clearSession();errKey=m.msg==='blocked'?'blocked':'wrong';applyLang();}
+else if(m.msg==='bad_code'){clearSession();roomCode='';location.reload();}
+}
+else if(m.type==='clients'){peers=m.n;peerList=m.list;hostHere=m.hostHere;applyLang();}
+else if(m.type==='mute'){isMuted=m.muted;applyVolume();}
+else if(m.type==='songs'){songs=m.songs;idbPrune(songs.map(s=>s.id));renderList();preload();}
+else if(m.type==='state'){state=m.state;applyState();preload();}
+else if(m.type==='mode'){mode=m.mode;renderMode();}
+else if(m.type==='pending'){pending=m.list;renderPending();}
+else if(m.type==='newhost'){isHost=true;hostToken=m.token;saveSession();applyRole();}
+else if(m.type==='demoted'){isHost=false;hostToken='';saveSession();applyRole();}
+}
+function applyRole(){$('hostBox').classList.toggle('hide',!isHost);$('guestBox').classList.toggle('hide',isHost);applyLang();}
+function showRoom(){$('home').classList.add('hide');$('room').classList.remove('hide');$('codeShow').textContent=roomCode;makeQR();initAudioQuiet();applyRole();applyState();}
+/* QR */
+function makeQR(){const box=$('qrCanvas');box.innerHTML='';if(!window.QRCode||!roomCode)return;new QRCode(box,{text:location.origin+'/?join='+roomCode,width:200,height:200});}
+let scanStream=null,scanTimer=null;
+$('btnScan').onclick=async()=>{
+if(scanStream){stopScan();return;}
+try{scanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});}catch(e){errKey='camErr';applyLang();return;}
+const v=$('scanVideo');v.srcObject=scanStream;v.play();$('scanBox').classList.remove('hide');
+const cv=document.createElement('canvas');const cx=cv.getContext('2d',{willReadFrequently:true});
+scanTimer=setInterval(()=>{
+if(!v.videoWidth||!window.jsQR)return;
+cv.width=v.videoWidth;cv.height=v.videoHeight;cx.drawImage(v,0,0,cv.width,cv.height);
+const img=cx.getImageData(0,0,cv.width,cv.height);const c=jsQR(img.data,img.width,img.height);
+if(c&&c.data){const m=c.data.match(/[?&]join=([0-9]{6})/);if(m){stopScan();$('codeIn').value=m[1];$('btnJoin').click();}}
+},300);
+};
+function stopScan(){clearInterval(scanTimer);scanTimer=null;if(scanStream){scanStream.getTracks().forEach(x=>x.stop());scanStream=null;}$('scanBox').classList.add('hide');}
+(function(){const q=new URLSearchParams(location.search).get('join');if(q&&/^[0-9]{6}$/.test(q))$('codeIn').value=q;})();
+/* ऑडियो */
+function buildAudio(){
+ctx=new (window.AudioContext||window.webkitAudioContext)();
+gain=ctx.createGain();
+bassEq=ctx.createBiquadFilter();bassEq.type='lowshelf';bassEq.frequency.value=150;
+trebEq=ctx.createBiquadFilter();trebEq.type='highshelf';trebEq.frequency.value=4000;
+bassEq.connect(trebEq);trebEq.connect(gain);gain.connect(ctx.destination);
+ctx.onstatechange=()=>{if(ctx.state==='running')applyState();};
+applyVolume();setEq();
+}
+const initAudioQuiet=()=>{if(!ctx)buildAudio();};
+function initAudio(){initAudioQuiet();if(ctx.state!=='running')ctx.resume();keepAlive();}
+let wakeLock=null,silentAudio=null;
+async function keepAlive(){
+try{if('wakeLock' in navigator&&!wakeLock){wakeLock=await navigator.wakeLock.request('screen');wakeLock.onrelease=()=>{wakeLock=null;};}}catch(e){}
+if(!silentAudio){silentAudio=new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=');silentAudio.loop=true;silentAudio.volume=0.01;}
+silentAudio.play().catch(()=>{});
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&ctx){if(ctx.state!=='running')ctx.resume();if(roomCode)keepAlive();}});
+function applyVolume(){if(gain)gain.gain.value=isMuted?0:+$('vol').value;}
+function setEq(){if(bassEq)bassEq.gain.value=+$('bass').value;if(trebEq)trebEq.gain.value=+$('treble').value;}
+$('vol').oninput=applyVolume;$('bass').oninput=setEq;$('treble').oninput=setEq;
+$('eqMode').onchange=e=>{const v=e.target.value;$('bass').value=v==='p'?8:0;$('treble').value=v==='p'?3:v==='v'?6:0;setEq();};
+function resync(){clearTimeout(resync.tm);resync.tm=setTimeout(applyState,300);}
+$('syncMinus').onclick=()=>{adj=Math.max(-500,adj-10);localStorage.setItem('adj',adj);showAdj();resync();};
+$('syncPlus').onclick=()=>{adj=Math.min(500,adj+10);localStorage.setItem('adj',adj);showAdj();resync();};
+const lat=()=>(ctx.outputLatency||0)+(ctx.baseLatency||0);
+/* गाना बजाना, सटीक सिंक */
+function stop(){if(source){source.onended=null;try{source.stop();}catch(e){}source=null;}}
+function applyState(){
+renderList();updateMedia();
+if(!ctx)return;
+if(ctx.state!=='running'){$('btnStart').classList.remove('hide');ctx.resume().catch(()=>{});return;}
+$('btnStart').classList.add('hide');
+stop();
+if(!state||!state.playing||!state.id)return;
+const buf=buffers[state.id];
+if(!(buf instanceof AudioBuffer))return;
+let pos=state.pos;
+let when=ctx.currentTime+(state.at-now())/1000-lat()-adj/1000;
+if(when<ctx.currentTime){pos+=ctx.currentTime-when;when=ctx.currentTime;}
+if(pos>=buf.duration)return;
+source=ctx.createBufferSource();source.buffer=buf;source.connect(bassEq);source.start(when,pos);
+startCtx=when;startPos=pos;
+const mine=source;
+source.onended=()=>{if(source!==mine)return;source=null;if(state&&state.playing)send({type:'ended',id:state.id,n:state.n});};
+}
+function driftFix(){
+if(!state||!state.playing||!source){lastErr=0;return;}
+if(!ctx||ctx.state!=='running'||ctx.currentTime<startCtx)return;
+const exp=state.pos+(now()-state.at)/1000;
+const real=ctx.currentTime-startCtx+startPos-lat()-adj/1000;
+const err=(real-exp)*1000;lastErr=Math.round(err);
+if(Math.abs(err)>40&&Math.abs(err)<3000&&Date.now()-lastFix>4000){lastFix=Date.now();applyState();}
+}
+/* कैश: IndexedDB */
+let dbp=null;
+function idb(){if(dbp)return dbp;dbp=new Promise((res,rej)=>{const r=indexedDB.open('musicsync',1);r.onupgradeneeded=()=>r.result.createObjectStore('songs');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});return dbp;}
+async function idbGet(id){try{const d=await idb();return await new Promise(res=>{const q=d.transaction('songs').objectStore('songs').get(id);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null);});}catch(e){return null;}}
+async function idbPut(id,ab){try{const d=await idb();d.transaction('songs','readwrite').objectStore('songs').put(ab,id);}catch(e){}}
+async function idbPrune(keep){try{const d=await idb();const st=d.transaction('songs','readwrite').objectStore('songs');const q=st.openKeyCursor();q.onsuccess=()=>{const c=q.result;if(c){if(!keep.includes(c.key))st.delete(c.key);c.continue();}};}catch(e){}}
+async function idbClear(){try{const d=await idb();await new Promise(res=>{const tx=d.transaction('songs','readwrite');tx.objectStore('songs').clear();tx.oncomplete=tx.onerror=tx.onabort=()=>res();});}catch(e){}}
+/* गाने लोड करना, परसेंट के साथ, चल रहा गाना सबसे पहले */
+let preloading=false,rt=null;
+const renderSoon=()=>{if(rt)return;rt=setTimeout(()=>{rt=null;renderList();},250);};
+async function preload(){
+if(preloading)return;preloading=true;
+try{
+while(true){
+const todo=songs.filter(s=>!buffers[s.id]);
+if(!todo.length)break;
+todo.sort((a,b)=>(state&&state.id===b.id)-(state&&state.id===a.id));
+await loadSong(todo[0]);
+}
+}finally{preloading=false;}
+}
+async function loadSong(s){
+buffers[s.id]='loading';prog[s.id]=0;initAudioQuiet();renderList();
+try{
+let ab=await idbGet(s.id);
+if(!ab){
+const r=await fetch(s.url);
+if(!r.body){ab=await r.arrayBuffer();}
+else{
+const total=+r.headers.get('content-length')||s.size||0;
+const rd=r.body.getReader();const ch=[];let got=0;
+while(true){const x=await rd.read();if(x.done)break;ch.push(x.value);got+=x.value.length;prog[s.id]=total?Math.min(99,Math.round(got*100/total)):0;renderSoon();}
+const all=new Uint8Array(got);let p=0;for(const c of ch){all.set(c,p);p+=c.length;}
+ab=all.buffer;
+}
+idbPut(s.id,ab.slice(0));
+}
+buffers[s.id]=await ctx.decodeAudioData(ab);prog[s.id]=100;
+}catch(e){
+buffers[s.id]='failed';
+setTimeout(()=>{if(buffers[s.id]==='failed'){delete buffers[s.id];preload();}},8000);
+}
+renderList();
+if(state&&state.id===s.id)applyState();
+}
+/* अपलोड, परसेंट के साथ, एक साथ दो */
+function xhrUpload(file,headers,onP){
+return new Promise((res,rej)=>{
+const x=new XMLHttpRequest();x.open('POST','/upload/'+roomCode);
+for(const k in headers)x.setRequestHeader(k,headers[k]);
+x.upload.onprogress=e=>{if(e.lengthComputable)onP(Math.round(e.loaded*100/e.total));};
+x.onload=()=>x.status<300?res():rej(x.status);x.onerror=()=>rej(0);
+const fd=new FormData();fd.append('song',file);x.send(fd);
+});
+}
+async function pool(items,n,fn){let i=0;await Promise.all(Array.from({length:Math.min(n,items.length)},async()=>{while(i<items.length){const f=items[i++];await fn(f);}}));}
+async function sendFile(f,headers,isReq){
+uploads[f.name]=0;updateStatus();
+try{await xhrUpload(f,headers,p=>{uploads[f.name]=p;updateStatus();});if(isReq)msg(t('requested'));}
+catch(err){msg(err===413?t('full'):t('upErr'));}
+delete uploads[f.name];updateStatus();
+}
+/* बटन */
+$('btnCreate').onclick=()=>{isHost=true;initAudio();open(()=>send({type:'create',name:$('nameIn').value}));};
+$('btnJoin').onclick=()=>{const c=$('codeIn').value.trim();if(c.length!==6){errKey='code6';applyLang();return;}errKey='';isHost=false;initAudio();open(()=>send({type:'join',code:c,name:$('nameIn').value}));};
+$('btnStart').onclick=()=>{initAudio();applyState();};
+$('btnLeave').onclick=async()=>{roomCode='';clearSession();stop();try{ws.close();}catch(e){}await idbClear();location.reload();};
+$('btnShare').onclick=async()=>{const url=location.origin+'/?join='+roomCode;try{if(navigator.share)await navigator.share({title:'Music Sync',url});else{await navigator.clipboard.writeText(url);msg(t('copied'));}}catch(e){}};
+$('btnAdd').onclick=()=>$('file').click();
+$('file').onchange=async e=>{const f=[...e.target.files];e.target.value='';await pool(f,2,x=>sendFile(x,{'x-host-token':hostToken},false));};
+$('btnReq').onclick=()=>$('fileReq').click();
+$('fileReq').onchange=async e=>{const f=[...e.target.files];e.target.value='';await pool(f,2,x=>sendFile(x,{'x-cid':myCid},true));};
+const hostSend=s=>send({type:'state',state:s});
+const hostPlayAt=(id,pos)=>hostSend({id,playing:true,pos,at:now()+1500});
+$('btnPlay').onclick=()=>{if(!state||!state.id){if(songs[0])hostPlayAt(songs[0].id,0);return;}if(state.playing)return;hostSend({id:state.id,playing:true,pos:state.pos,at:now()+1500});};
+$('btnPause').onclick=()=>{if(!state||!state.playing)return;const pos=state.pos+Math.max(0,(now()-state.at)/1000);hostSend({id:state.id,playing:false,pos,at:now()});};
+$('btnNext').onclick=()=>send({type:'skip',dir:1});
+$('btnPrev').onclick=()=>send({type:'skip',dir:-1});
+$('btnShuffle').onclick=()=>send({type:'mode',shuffle:!mode.shuffle,repeat:mode.repeat});
+$('btnRepeat').onclick=()=>send({type:'mode',shuffle:mode.shuffle,repeat:{all:'one',one:'off',off:'all'}[mode.repeat]});
+function renderMode(){$('btnShuffle').classList.toggle('on',!!mode.shuffle);$('btnRepeat').textContent={all:'🔁',one:'🔂',off:'🔁 ✕'}[mode.repeat]||'🔁';}
+/* सूचियाँ */
+function renderList(){
+$('list').innerHTML='';
+songs.forEach((s,i)=>{
+const d=document.createElement('div');d.className='song'+(state&&state.id===s.id?' on':'');
+const ok=ready(s.id);
+const nm=document.createElement('div');nm.className='nm';
+nm.textContent=(i+1)+'. '+s.name+(ok?'':'  '+t('loading')+' '+(prog[s.id]||0)+'%');
+nm.onclick=()=>{if(isHost&&ok)hostPlayAt(s.id,0);};d.appendChild(nm);
+if(isHost){[['↑',()=>send({type:'move',id:s.id,dir:-1})],['↓',()=>send({type:'move',id:s.id,dir:1})],[t('del'),()=>send({type:'remove',id:s.id})]].forEach(a=>{const b=document.createElement('button');b.className='mini grey';b.textContent=a[0];b.onclick=a[1];d.appendChild(b);});}
+if(!ok){const p=document.createElement('div');p.className='prog';const q=document.createElement('div');q.style.width=(prog[s.id]||0)+'%';p.appendChild(q);d.appendChild(p);}
+$('list').appendChild(d);
+});
+}
+function renderPeers(){
+$('peers').innerHTML='';
+peerList.forEach(p=>{
+const row=document.createElement('div');row.className='peer';
+const nm=document.createElement('div');
+const dot=document.createElement('span');dot.className='dot';
+const a=p.drift==null?null:Math.abs(p.drift);
+dot.style.background=a==null?'#888':a<=60?'#3c3':a<=150?'#fa3':'#f44';
+nm.append(dot,(p.host?'👑 ':'')+(p.name||t('speaker'))+(p.cid===myCid?' ·':''));
+row.appendChild(nm);
+if(isHost&&!p.host){
+const b=document.createElement('button');b.className='mini grey';b.textContent=p.muted?t('unmute'):t('mute');b.onclick=()=>send({type:'mute',cid:p.cid,muted:!p.muted});
+const h=document.createElement('button');h.className='mini grey';h.textContent=t('make');h.onclick=()=>send({type:'makehost',cid:p.cid});
+row.append(b,h);
+}
+$('peers').appendChild(row);
+});
+}
+function renderPending(){
+$('pendingCard').classList.toggle('hide',!(isHost&&pending.length));
+$('pendingList').innerHTML='';
+pending.forEach(s=>{
+const r=document.createElement('div');r.className='peer';
+const n=document.createElement('div');n.textContent=s.name+' ('+s.by+')';r.appendChild(n);
+[['✓','approve'],['✕','reject']].forEach(a=>{const b=document.createElement('button');b.className='mini grey';b.textContent=a[0];b.onclick=()=>send({type:a[1],id:s.id});r.appendChild(b);});
+$('pendingList').appendChild(r);
+});
+}
+/* अभी क्या बज रहा है, और लॉक स्क्रीन */
+const fmt=x=>Math.floor(x/60)+':'+String(Math.floor(x%60)).padStart(2,'0');
+setInterval(()=>{
+const s=state&&songs.find(x=>x.id===state.id);
+$('npName').textContent=s?s.name:'—';
+const b=s&&buffers[s.id];let p=0,tx='';
+if(b instanceof AudioBuffer){let pos=state.playing?state.pos+Math.max(0,(now()-state.at)/1000):state.pos;pos=Math.min(pos,b.duration);p=pos/b.duration*100;tx=fmt(pos)+' / '+fmt(b.duration);}
+$('npFill').style.width=p+'%';$('npTime').textContent=tx;
+},500);
+function updateMedia(){if(!('mediaSession' in navigator))return;const s=state&&songs.find(x=>x.id===state.id);if(s)navigator.mediaSession.metadata=new MediaMetadata({title:s.name,artist:'Music Sync'});}
+if('mediaSession' in navigator){[['play','btnPlay'],['pause','btnPause'],['nexttrack','btnNext'],['previoustrack','btnPrev']].forEach(a=>{try{navigator.mediaSession.setActionHandler(a[0],()=>{if(isHost)$(a[1]).click();});}catch(e){}});}
+/* शुरुआत */
+applyLang();
+(function(){const s=loadSession();if(!s||!s.code)return;roomCode=s.code;isHost=!!s.isHost;hostToken=s.token||'';$('nameIn').value=s.name||'';open(sendJoin);})();
+</script>
+</body>
+</html>
