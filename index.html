@@ -467,6 +467,7 @@ if('mediaSession' in navigator){[['play','btnPlay'],['pause','btnPause'],['nextt
 /* start */
 applyLang();
 (function(){const s=loadSession();if(!s||!s.code)return;roomCode=s.code;isHost=!!s.isHost;hostToken=s.token||'';$('nameIn').value=s.name||'';open(sendJoin);})();
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js');}
 </script>
 </body>
 </html>
