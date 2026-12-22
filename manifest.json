@@ -1,0 +1,16 @@
+{
+  "name": "Music Sync",
+  "short_name": "Music Sync",
+  "description": "Connect many phones and play music together as one speaker system.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1a1040",
+  "theme_color": "#1a1040",
+  "lang": "hi",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
