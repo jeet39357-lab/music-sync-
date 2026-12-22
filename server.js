@@ -4,29 +4,81 @@ const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const multer = require('multer');
+const compression = require('compression');
 const { WebSocketServer } = require('ws');
 
 const app = express();
+app.use(compression());
 const server = http.createServer(app);
-const wss = new WebSocketServer({ server });
+const wss = new WebSocketServer({ server, maxPayload: 65536 });
+
 const UP = path.join(__dirname, 'uploads');
+const DB = path.join(__dirname, 'rooms.json');
 if (!fs.existsSync(UP)) fs.mkdirSync(UP);
-const upload = multer({ dest: UP, limits: { fileSize: 60 * 1024 * 1024 } });
-const rooms = {};
+
+const MAX_FILE = 80 * 1024 * 1024;
+const MAX_ROOM = 400 * 1024 * 1024;
 const GRACE_MS = 10 * 60 * 1000;
 
-const rid = () => crypto.randomBytes(6).toString('hex');
+const upload = multer({
+  dest: UP,
+  limits: { fileSize: MAX_FILE },
+  fileFilter: (req, file, cb) => {
+    const ok = /^audio\//.test(file.mimetype) || /\.(mp3|m4a|aac|wav|ogg|opus|flac|weba)$/i.test(file.originalname);
+    cb(null, ok);
+  }
+});
+
+const rooms = {};
+const rid = n => crypto.randomBytes(n || 6).toString('hex');
+
 function code() {
   let c;
-  do { c = String(Math.floor(1000 + Math.random() * 9000)); } while (rooms[c]);
+  do { c = String(100000 + Math.floor(Math.random() * 900000)); } while (rooms[c]);
   return c;
 }
-function send(ws, obj) { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); }
+
+/* गलत कोड बार-बार डालने वाले को रोकना */
+const fails = {};
+function blocked(ip) {
+  const f = fails[ip];
+  if (!f) return false;
+  if (Date.now() > f.until) { delete fails[ip]; return false; }
+  return f.n >= 8;
+}
+function fail(ip) {
+  const f = fails[ip] = fails[ip] || { n: 0, until: 0 };
+  f.n++; f.until = Date.now() + 5 * 60 * 1000;
+}
+
+/* कमरे डिस्क पर सेव, ताकि सर्वर रीस्टार्ट पर भी रहें */
+let saveT = null;
+function persist() {
+  clearTimeout(saveT);
+  saveT = setTimeout(() => {
+    const o = {};
+    for (const c in rooms) {
+      const r = rooms[c];
+      o[c] = { hostToken: r.hostToken, songs: r.songs, pending: r.pending, mode: r.mode };
+    }
+    fs.writeFile(DB, JSON.stringify(o), () => {});
+  }, 500);
+}
+
+function send(ws, obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
 function broadcast(room, obj) { room.clients.forEach(c => send(c, obj)); }
 function clientList(room) {
-  return [...room.clients].map(c => ({ cid: c.cid, name: c.name, muted: !!c.muted, host: c === room.host }));
+  return [...room.clients].map(c => ({
+    cid: c.cid, name: c.name, avatar: c.avatar || '', muted: !!c.muted,
+    host: c === room.host, drift: c.drift == null ? null : c.drift
+  }));
 }
-function sendClients(room) { broadcast(room, { type: 'clients', list: clientList(room), n: room.clients.size, hostHere: !!room.host }); }
+function sendClients(room) {
+  broadcast(room, { type: 'clients', list: clientList(room), n: room.clients.size, hostHere: !!room.host });
+}
+function roomSize(room) {
+  return room.songs.concat(room.pending).reduce((a, s) => a + (s.size || 0), 0);
+}
 function setState(room, st) {
   room.state = Object.assign({}, st, { n: ++room.seq });
   broadcast(room, { type: 'state', state: room.state });
@@ -34,18 +86,33 @@ function setState(room, st) {
 function playSong(room, id) {
   setState(room, { id, playing: true, pos: 0, at: Date.now() + 1500 });
 }
+function nextId(room, fromId, force) {
+  const L = room.songs;
+  if (!L.length) return null;
+  const i = L.findIndex(s => s.id === fromId);
+  if (!force && room.mode.repeat === 'one') return fromId;
+  if (room.mode.shuffle && L.length > 1) {
+    let j;
+    do { j = Math.floor(Math.random() * L.length); } while (j === i);
+    return L[j].id;
+  }
+  if (!force && i + 1 >= L.length && room.mode.repeat === 'off') return null;
+  return L[(i + 1) % L.length].id;
+}
 function advance(room, fromId, fromN) {
   const st = room.state;
   if (!st || st.id !== fromId || st.n !== fromN || !st.playing) return;
-  if (!room.songs.length) return;
-  const i = room.songs.findIndex(s => s.id === fromId);
-  playSong(room, room.songs[(i + 1) % room.songs.length].id);
+  const nid = nextId(room, fromId, false);
+  if (nid) playSong(room, nid);
+  else setState(room, { id: fromId, playing: false, pos: 0, at: Date.now() });
 }
+function killFile(id) { fs.unlink(path.join(UP, path.basename(String(id))), () => {}); }
 function destroyRoom(c) {
   const room = rooms[c];
   if (!room) return;
-  room.songs.forEach(s => fs.unlink(path.join(UP, s.id), () => {}));
+  room.songs.concat(room.pending).forEach(s => killFile(s.id));
   delete rooms[c];
+  persist();
 }
 function scheduleCleanup(c) {
   const room = rooms[c];
@@ -57,52 +124,84 @@ function scheduleCleanup(c) {
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 app.get('/index.html', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 app.get('/bg.png', (req, res) => res.sendFile(path.join(__dirname, 'bg.png')));
-app.use('/uploads', express.static(UP));
+app.use('/uploads', express.static(UP, { maxAge: '1d' }));
 
-app.post('/upload/:room', upload.single('song'), (req, res) => {
+/* अपलोड: होस्ट सीधा, बाकी फोन रिक्वेस्ट बनकर */
+app.post('/upload/:room', (req, res) => {
   const room = rooms[req.params.room];
-  if (!room || !req.file || req.get('x-host-token') !== room.hostToken) {
-    if (req.file) fs.unlink(req.file.path, () => {});
-    return res.status(400).json({ error: 'bad' });
-  }
-  room.songs.push({
-    id: req.file.filename,
-    name: Buffer.from(req.file.originalname, 'latin1').toString('utf8'),
-    url: '/uploads/' + req.file.filename
+  if (!room) return res.status(404).json({ error: 'room' });
+  const isHostReq = req.get('x-host-token') && req.get('x-host-token') === room.hostToken;
+  const guest = [...room.clients].find(c => c.cid === req.get('x-cid'));
+  if (!isHostReq && !guest) return res.status(403).json({ error: 'auth' });
+  upload.single('song')(req, res, err => {
+    if (err || !req.file) return res.status(400).json({ error: 'bad' });
+    if (roomSize(room) + req.file.size > MAX_ROOM) {
+      killFile(req.file.filename);
+      return res.status(413).json({ error: 'full' });
+    }
+    const song = {
+      id: req.file.filename,
+      name: Buffer.from(req.file.originalname, 'latin1').toString('utf8'),
+      url: '/uploads/' + req.file.filename,
+      size: req.file.size
+    };
+    if (isHostReq) {
+      room.songs.push(song);
+      broadcast(room, { type: 'songs', songs: room.songs });
+    } else {
+      song.by = guest.name;
+      room.pending.push(song);
+      send(room.host, { type: 'pending', list: room.pending });
+    }
+    persist();
+    res.json({ ok: true });
   });
-  broadcast(room, { type: 'songs', songs: room.songs });
-  res.json({ ok: true });
 });
 
-wss.on('connection', ws => {
+wss.on('connection', (ws, req) => {
   ws.cid = rid();
   ws.name = 'फ़ोन';
+  ws.alive = true;
+  ws.ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+  ws.on('pong', () => { ws.alive = true; });
+  ws.on('error', () => {});
+
   ws.on('message', raw => {
     let m;
     try { m = JSON.parse(raw); } catch (e) { return; }
+    if (!m || typeof m !== 'object') return;
     if (m.type === 'ping') return send(ws, { type: 'pong', t0: m.t0, ts: Date.now() });
 
     if (m.type === 'create') {
+      if (Object.keys(rooms).length >= 300) return send(ws, { type: 'error', msg: 'busy' });
       const c = code();
-      const room = { host: ws, hostToken: rid() + rid(), clients: new Set([ws]), songs: [], state: null, master: 1, seq: 0, timer: null };
+      const room = { host: ws, hostToken: rid() + rid(), clients: new Set([ws]), songs: [], pending: [],
+        state: null, seq: 0, mode: { shuffle: false, repeat: 'all' }, timer: null };
       rooms[c] = room;
-      ws.room = c; ws.isHost = true; ws.name = (m.name || 'होस्ट').slice(0, 20);
+      ws.room = c; ws.isHost = true;
+      ws.name = String(m.name || 'होस्ट').slice(0, 20);
+      ws.avatar = String(m.avatar || '').slice(0, 4);
       send(ws, { type: 'created', code: c, token: room.hostToken, cid: ws.cid });
-      send(ws, { type: 'master', v: 1 });
+      send(ws, { type: 'mode', mode: room.mode });
+      persist();
       return sendClients(room);
     }
 
     if (m.type === 'join') {
-      const room = rooms[m.code];
-      if (!room) return send(ws, { type: 'error', msg: 'bad_code' });
+      if (blocked(ws.ip)) return send(ws, { type: 'error', msg: 'blocked' });
+      const room = rooms[String(m.code)];
+      if (!room) { fail(ws.ip); return send(ws, { type: 'error', msg: 'bad_code' }); }
       clearTimeout(room.timer);
-      ws.room = m.code; ws.name = (m.name || 'फ़ोन').slice(0, 20);
+      ws.room = String(m.code);
+      ws.name = String(m.name || 'फ़ोन').slice(0, 20);
+      ws.avatar = String(m.avatar || '').slice(0, 4);
       const isHost = !!m.token && m.token === room.hostToken;
       if (isHost) { room.host = ws; ws.isHost = true; } else ws.isHost = false;
       room.clients.add(ws);
-      send(ws, { type: 'joined', code: m.code, isHost, cid: ws.cid });
+      send(ws, { type: 'joined', code: ws.room, isHost, cid: ws.cid });
       send(ws, { type: 'songs', songs: room.songs });
-      send(ws, { type: 'master', v: room.master });
+      send(ws, { type: 'mode', mode: room.mode });
+      if (isHost) send(ws, { type: 'pending', list: room.pending });
       if (room.state) send(ws, { type: 'state', state: room.state });
       return sendClients(room);
     }
@@ -111,17 +210,36 @@ wss.on('connection', ws => {
     if (!room) return;
 
     if (m.type === 'ended') return advance(room, m.id, m.n);
-    if (m.type === 'name') { ws.name = String(m.name || '').slice(0, 20) || ws.name; return sendClients(room); }
+    if (m.type === 'name') {
+      ws.name = String(m.name || '').slice(0, 20) || ws.name;
+      ws.avatar = String(m.avatar || '').slice(0, 4);
+      return sendClients(room);
+    }
+    if (m.type === 'sync') {
+      ws.drift = Math.max(-5000, Math.min(5000, Math.round(+m.err || 0)));
+      if (Date.now() - (room.lastC || 0) > 4000) { room.lastC = Date.now(); sendClients(room); }
+      return;
+    }
 
     if (!ws.isHost) return;
+
     if (m.type === 'state') {
       const s = m.state;
       if (!s || !room.songs.some(x => x.id === s.id)) return;
       return setState(room, { id: s.id, playing: !!s.playing, pos: +s.pos || 0, at: +s.at || Date.now() });
     }
-    if (m.type === 'master') {
-      room.master = Math.max(0, Math.min(1, +m.v));
-      return broadcast(room, { type: 'master', v: room.master });
+    if (m.type === 'skip') {
+      if (!room.songs.length) return;
+      const cur = room.state && room.state.id;
+      const i = room.songs.findIndex(s => s.id === cur);
+      if (m.dir < 0) return playSong(room, room.songs[(i - 1 + room.songs.length) % room.songs.length].id);
+      return playSong(room, nextId(room, cur, true));
+    }
+    if (m.type === 'mode') {
+      room.mode.shuffle = !!m.shuffle;
+      room.mode.repeat = ['off', 'all', 'one'].includes(m.repeat) ? m.repeat : 'all';
+      persist();
+      return broadcast(room, { type: 'mode', mode: room.mode });
     }
     if (m.type === 'mute') {
       const t = [...room.clients].find(c => c.cid === m.cid);
@@ -130,23 +248,46 @@ wss.on('connection', ws => {
     }
     if (m.type === 'move') {
       const i = room.songs.findIndex(s => s.id === m.id);
-      const j = i + (m.dir < 0 ? -1 : 1);
+      const j = typeof m.to === 'number' ? m.to : i + (m.dir < 0 ? -1 : 1);
       if (i < 0 || j < 0 || j >= room.songs.length) return;
-      const t = room.songs[i]; room.songs[i] = room.songs[j]; room.songs[j] = t;
+      const [it] = room.songs.splice(i, 1);
+      room.songs.splice(j, 0, it);
+      persist();
       return broadcast(room, { type: 'songs', songs: room.songs });
+    }
+    if (m.type === 'approve' || m.type === 'reject') {
+      const i = room.pending.findIndex(s => s.id === m.id);
+      if (i < 0) return;
+      const [s] = room.pending.splice(i, 1);
+      if (m.type === 'approve') { room.songs.push(s); broadcast(room, { type: 'songs', songs: room.songs }); }
+      else killFile(s.id);
+      persist();
+      return send(ws, { type: 'pending', list: room.pending });
+    }
+    if (m.type === 'makehost') {
+      const t = [...room.clients].find(c => c.cid === m.cid);
+      if (!t || t === ws) return;
+      room.hostToken = rid() + rid();
+      room.host = t; ws.isHost = false; t.isHost = true;
+      send(t, { type: 'newhost', token: room.hostToken });
+      send(t, { type: 'pending', list: room.pending });
+      send(ws, { type: 'demoted' });
+      persist();
+      return sendClients(room);
     }
     if (m.type === 'remove') {
       const i = room.songs.findIndex(s => s.id === m.id);
       if (i < 0) return;
       const was = room.state && room.state.id === m.id;
       const wasPlaying = was && room.state.playing;
-      fs.unlink(path.join(UP, m.id), () => {});
+      killFile(room.songs[i].id);
       room.songs.splice(i, 1);
       broadcast(room, { type: 'songs', songs: room.songs });
       if (was) {
         if (room.songs.length && wasPlaying) playSong(room, room.songs[i % room.songs.length].id);
         else { room.state = null; broadcast(room, { type: 'state', state: { id: null, playing: false, pos: 0, at: Date.now(), n: ++room.seq } }); }
       }
+      persist();
     }
   });
 
@@ -160,6 +301,29 @@ wss.on('connection', ws => {
     if (room.clients.size === 0) scheduleCleanup(c);
   });
 });
+
+/* मरे हुए कनेक्शन हटाना */
+setInterval(() => {
+  wss.clients.forEach(w => {
+    if (w.alive === false) return w.terminate();
+    w.alive = false;
+    try { w.ping(); } catch (e) {}
+  });
+}, 25000);
+
+/* सर्वर रीस्टार्ट के बाद कमरे वापस लाना */
+try {
+  const o = JSON.parse(fs.readFileSync(DB, 'utf8'));
+  for (const c in o) {
+    rooms[c] = {
+      host: null, hostToken: o[c].hostToken, clients: new Set(),
+      songs: (o[c].songs || []).filter(s => fs.existsSync(path.join(UP, s.id))),
+      pending: o[c].pending || [], state: null, seq: 0,
+      mode: o[c].mode || { shuffle: false, repeat: 'all' }, timer: null
+    };
+    scheduleCleanup(c);
+  }
+} catch (e) {}
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => console.log('chal raha hai ' + PORT));
