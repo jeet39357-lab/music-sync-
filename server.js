@@ -150,6 +150,10 @@ function scheduleCleanup(c) {
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 app.get('/index.html', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 app.get('/bg.png', (req, res) => res.sendFile(path.join(__dirname, 'bg.png')));
+app.get('/manifest.json', (req, res) => res.sendFile(path.join(__dirname, 'manifest.json')));
+app.get('/sw.js', (req, res) => { res.set('Service-Worker-Allowed', '/'); res.sendFile(path.join(__dirname, 'sw.js')); });
+app.get('/icon-192.png', (req, res) => res.sendFile(path.join(__dirname, 'icon-192.png')));
+app.get('/icon-512.png', (req, res) => res.sendFile(path.join(__dirname, 'icon-512.png')));
 app.use('/uploads', express.static(UP, { maxAge: '1d' }));
 
 /* अपलोड: होस्ट सीधा, बाकी फोन रिक्वेस्ट बनकर */
